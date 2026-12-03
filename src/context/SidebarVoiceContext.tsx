@@ -460,15 +460,47 @@ interface VoiceLoginPayload {
   password?: string;
 }
 
+function isEmailPromptText(text = ''): boolean {
+  return /email|e-mail|ईमेल|ಇಮೇಲ್|மின்னஞ்சல்|ఇమెయిల్|ഇമെയിൽ|ई-मेल|ইমেইল/i.test(text);
+}
+
+function isPasswordPromptText(text = ''): boolean {
+  return /password|पासवर्ड|ಪಾಸ್‌ವರ್ಡ್|ಪಾಸ್ವರ್ಡ್/i.test(text);
+}
+
+const VALID_EMAIL_REGEX = /^[^\s@]+@[^\s@]+\.[a-z]{2,}$/i;
+
 function normalizeSpokenEmail(raw: string): string {
-  const trimmed = raw.trim();
-  if (trimmed.includes('@') && !/\s/.test(trimmed)) return trimmed;
-  return trimmed
-    .replace(/\s+at\s+the\s+rate\s+(?:of\s+)?/gi, '@')
+  let cleaned = raw
+    .trim()
+    .replace(/^(?:my\s+)?(?:registered\s+)?(?:e-?mail(?:\s+id|\s+address)?\s*(?:is|:)|it\s+is|its|use)\s+/i, '')
+    .replace(/[.,;!?]+$/g, '')
+    .trim();
+
+  if (VALID_EMAIL_REGEX.test(cleaned)) {
+    return cleaned.toLowerCase();
+  }
+
+  cleaned = cleaned
+    .replace(/\s*(?:at\s+the\s+rate\s+(?:of\s+)?|attherate|at\s+sign|ऐट|ಅಟ್)\s*/gi, '@')
     .replace(/\s+at\s+/gi, '@')
-    .replace(/\s+dot\s+/gi, '.')
+    .replace(/\bat(?=(?:gmail|yahoo|outlook|hotmail|icloud|proton|ymail|farmgrid|rediff))/gi, '@')
+    .replace(/\s*(?:dot|point|period|डॉट|ಡಾಟ್)\s*/gi, '.')
+    .replace(/\bdot(?=(?:com|in|co|org|net|coop|edu|gov)\b)/gi, '.')
+    .replace(/\s*(?:underscore|under\s+score)\s*/gi, '_')
+    .replace(/\s*(?:hyphen|dash|minus)\s*/gi, '-')
+    .replace(/\b(?:g\s+mail|gee\s+mail|jee\s+mail)\b/gi, 'gmail')
+    .replace(/\bfarm\s+grid\b/gi, 'farmgrid')
+    .replace(/\bhot\s+mail\b/gi, 'hotmail')
+    .replace(/\by\s+mail\b/gi, 'ymail')
+    .replace(/\s*@\s*/g, '@')
+    .replace(/\s*\.\s*/g, '.')
+    .replace(/@([a-z0-9-]+?)(com|in|org|net|coop)$/i, '@$1.$2')
     .replace(/\s+/g, '')
+    .replace(/^[.,;]+|[.,;]+$/g, '')
     .toLowerCase();
+
+  return cleaned;
 }
 
 function extractVoiceLogin(replyText: string): VoiceLoginPayload | null {
@@ -735,8 +767,15 @@ export const SidebarVoiceProvider: React.FC<{ children: React.ReactNode }> = ({ 
 
   const sendQuery = useCallback(
     async (rawQuery: string) => {
-      const text = rawQuery.trim();
-      if (!text || isLoading) return;
+      const trimmed = rawQuery.trim();
+      if (!trimmed || isLoading) return;
+
+      const lastAssistantText = [...turnsRef.current]
+        .reverse()
+        .find((m) => m.role === 'assistant')?.content;
+      const isEmailAnswer = isEmailPromptText(lastAssistantText);
+      const isPasswordAnswer = isPasswordPromptText(lastAssistantText);
+      const text = isEmailAnswer ? normalizeSpokenEmail(trimmed) : trimmed;
 
       setError('');
       setBookedBadge('');
@@ -761,14 +800,6 @@ export const SidebarVoiceProvider: React.FC<{ children: React.ReactNode }> = ({ 
         status: b.status,
       }));
       const weather = getSyncedWeather();
-
-      const lastAssistantText = [...turnsRef.current]
-        .reverse()
-        .find((m) => m.role === 'assistant')
-        ?.content?.toLowerCase();
-      const isPasswordAnswer = Boolean(
-        lastAssistantText && /password|पासवर्ड|ಪಾಸ್‌ವರ್ಡ್|ಪಾಸ್ವರ್ಡ್/.test(lastAssistantText)
-      );
 
       const nextHistory: VoiceTurn[] = [
         ...turnsRef.current,
@@ -1057,8 +1088,14 @@ export const SidebarVoiceProvider: React.FC<{ children: React.ReactNode }> = ({ 
     }
 
     try {
+      const lastAssistantText = [...turnsRef.current]
+        .reverse()
+        .find((m) => m.role === 'assistant')?.content;
+      const isAskingEmail = isEmailPromptText(lastAssistantText);
+      const isAskingPassword = isPasswordPromptText(lastAssistantText);
+
       const recognition = new SpeechCtor();
-      recognition.lang = speechCode;
+      recognition.lang = isAskingEmail || isAskingPassword ? 'en-IN' : speechCode;
       recognition.interimResults = true;
       recognition.continuous = false;
       recognition.maxAlternatives = 1;
@@ -1081,7 +1118,8 @@ export const SidebarVoiceProvider: React.FC<{ children: React.ReactNode }> = ({ 
             interim = `${interim} ${text}`.trim();
           }
         }
-        setInputValue(`${committed} ${interim}`.trim());
+        const combined = `${committed} ${interim}`.trim();
+        setInputValue(isAskingEmail ? normalizeSpokenEmail(combined) : combined);
       };
 
       recognition.onerror = (ev) => {
@@ -1100,9 +1138,22 @@ export const SidebarVoiceProvider: React.FC<{ children: React.ReactNode }> = ({ 
         recognitionRef.current = null;
         if (cancelledRef.current) return;
         const output = (committed || interim).trim();
-        if (output) {
-          void sendQuery(output);
+        if (!output) return;
+
+        if (isAskingEmail) {
+          const normalized = normalizeSpokenEmail(output);
+          if (VALID_EMAIL_REGEX.test(normalized)) {
+            void sendQuery(normalized);
+          } else {
+            setInputValue(normalized);
+            setError(
+              'Check your email address below (e.g. name@gmail.com) and press Send, or tap mic to say it again.'
+            );
+          }
+          return;
         }
+
+        void sendQuery(output);
       };
 
       recognitionRef.current = recognition;

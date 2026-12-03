@@ -83,8 +83,9 @@ function formatFarmContextSection(farmContext) {
    - If the user asks to log in or sign in (e.g., "login", "log me in", "sign in as farmer", "login as owner", "login as admin"):
    - Ask for their login inputs STRICTLY ONE BY ONE (one short question under 25 words per turn), skipping any field already given:
      1) Role: "Are you signing in as a Farmer, Equipment Owner, or Admin?"
-     2) Email: "What is your registered email address?"
+     2) Email: "What is your registered email address? You can say it like name at gmail dot com or type it below."
      3) Password: "Please say or type your password to sign in."
+   - If the user spoke an email with words like "at" or "dot" (e.g. "ramesh at gmail dot com"), normalize it to lowercase ASCII (ramesh@gmail.com) in [[VOICE_LOGIN:...]].
    - Once Role, Email, and Password are all provided, output this exact JSON tag on the very last line (keep keys in English; NEVER repeat or read the password aloud in your spoken text):
      [[VOICE_LOGIN:{"role":"<farmer|owner|admin>","email":"<email>","password":"<password>"}]]
    - Confirm concisely in 1 short sentence that you are signing them in now.

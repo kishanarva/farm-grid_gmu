@@ -101,6 +101,10 @@ export const SidebarVoiceFloatingPanel: React.FC<{ dock?: 'sidebar' | 'bottom-ri
     : t('tapToSpeak');
 
   const latestAi = [...turns].reverse().find((m) => m.role === 'assistant');
+  const isAskingEmail = Boolean(
+    latestAi?.content &&
+      /email|e-mail|ईमेल|ಇಮೇಲ್|மின்னஞ்சல்|ఇమెయిల్|ഇമെയിൽ|ई-मेल|ইমেইল/i.test(latestAi.content)
+  );
   const isAskingPassword = Boolean(
     latestAi?.content && /password|पासवर्ड|ಪಾಸ್‌ವರ್ಡ್|ಪಾಸ್ವರ್ಡ್/i.test(latestAi.content)
   );
@@ -264,6 +268,12 @@ export const SidebarVoiceFloatingPanel: React.FC<{ dock?: 'sidebar' | 'bottom-ri
         <div ref={bottomRef} />
       </div>
 
+      {isAskingEmail && (
+        <div className="mx-4 mb-1.5 text-[11px] text-[#075C35] bg-[#E9F5EA] rounded-xl px-3 py-1.5 leading-snug">
+          Tip: Say e.g. &ldquo;yourname at gmail dot com&rdquo; or type your email below.
+        </div>
+      )}
+
       {error && (
         <div className="mx-4 mb-2 text-[11.5px] text-[#B3261E] bg-[#FCE8E6] rounded-xl px-3 py-2 leading-snug">
           {error}
@@ -296,12 +306,20 @@ export const SidebarVoiceFloatingPanel: React.FC<{ dock?: 'sidebar' | 'bottom-ri
 
         <input
           ref={inputRef}
-          type={isAskingPassword && !showPassword ? 'password' : 'text'}
+          type={isAskingPassword && !showPassword ? 'password' : isAskingEmail ? 'email' : 'text'}
+          inputMode={isAskingEmail ? 'email' : 'text'}
+          autoCapitalize={isAskingEmail || isAskingPassword ? 'none' : 'sentences'}
+          autoCorrect={isAskingEmail || isAskingPassword ? 'off' : 'on'}
+          spellCheck={!(isAskingEmail || isAskingPassword)}
           value={inputValue}
           onChange={(e) => setInputValue(e.target.value)}
           placeholder={
             isListening
-              ? 'Speak now...'
+              ? isAskingEmail
+                ? 'Say name at gmail dot com...'
+                : 'Speak now...'
+              : isAskingEmail
+              ? 'Enter or say email (e.g. name@gmail.com)...'
               : isAskingPassword
               ? 'Enter or speak password...'
               : 'Speak or type here...'

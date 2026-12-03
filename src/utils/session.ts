@@ -79,3 +79,4 @@ export function addFarmerBooking(booking: FarmerBooking): void {
     // ignore storage errors
   }
 }
+

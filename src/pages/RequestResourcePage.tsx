@@ -1,7 +1,7 @@
 import React, { useMemo, useState } from 'react';
 import { Link } from 'react-router-dom';
 import { DashboardLayout } from '../components/DashboardLayout';
-import { EQUIPMENT_LIST } from '../data/mockData';
+import { EQUIPMENT_LIST, PRIORITY_QUEUE } from '../data/mockData';
 import { addFarmerBooking, getLoggedInFarmer, setLoggedInFarmer } from '../utils/session';
 
 interface WeatherTelemetry {
@@ -143,8 +143,58 @@ export const RequestResourcePage: React.FC = () => {
     return 8;
   }, [cropStage]);
 
+  const readinessBonus = useMemo(() => {
+    if (cropReadiness.startsWith('Critical')) return 10;
+    if (cropReadiness.startsWith('Optimal')) return 5;
+    return 0;
+  }, [cropReadiness]);
+
   const urgencyBonus = weather.weatherBonus >= 20 ? 18 : weather.weatherBonus > 0 ? 10 : 0;
-  const totalPriorityScore = Math.min(99, 45 + weather.weatherBonus + stageBonus);
+  const totalPriorityScore = Math.min(
+    99,
+    40 + weather.weatherBonus + stageBonus + readinessBonus
+  );
+
+  // Analyze Priority Queue + Available Equipment for the chosen resource type
+  const dispatchAnalysis = useMemo(() => {
+    const keyword = resourceType.toLowerCase().split(' ')[0];
+    const matchingQueue = PRIORITY_QUEUE.filter((item) =>
+      item.machinery.toLowerCase().includes(keyword)
+    );
+    const queueToCompare = matchingQueue.length > 0 ? matchingQueue : PRIORITY_QUEUE;
+    const outranked = queueToCompare.filter((item) => totalPriorityScore >= item.score).length;
+    const projectedRank = queueToCompare.length - outranked + 1;
+    const avgQueueScore = Math.round(
+      queueToCompare.reduce((acc, item) => acc + item.score, 0) / queueToCompare.length
+    );
+
+    const availableUnits = EQUIPMENT_LIST.filter(
+      (eq) =>
+        eq.status === 'Available' &&
+        (eq.categoryLabel.toLowerCase().includes(keyword) ||
+          eq.name.toLowerCase().includes(keyword))
+    ).length;
+
+    const supplyBoost = Math.min(18, availableUnits * 6);
+    const rankFactor = Math.round((outranked / queueToCompare.length) * 30);
+    const probability = Math.min(
+      98,
+      Math.max(28, Math.round(totalPriorityScore * 0.55 + rankFactor + supplyBoost))
+    );
+
+    const tier =
+      probability >= 80 ? 'High Probability' : probability >= 55 ? 'Moderate Probability' : 'Queued';
+
+    return {
+      probability,
+      tier,
+      projectedRank,
+      totalInQueue: queueToCompare.length + 1,
+      outranked,
+      avgQueueScore,
+      availableUnits,
+    };
+  }, [resourceType, totalPriorityScore]);
 
   const handleSyncWeather = async () => {
     const key = locationInput.trim().toLowerCase();
@@ -214,14 +264,15 @@ export const RequestResourcePage: React.FC = () => {
 
   const handleSubmit = (e: React.FormEvent) => {
     e.preventDefault();
-    setLoggedInFarmer(farmerName.trim() || 'Ramesh Gowda');
+    const cleanName = farmerName.trim() || 'Ramesh Gowda';
+    setLoggedInFarmer(cleanName);
     addFarmerBooking({
       id: `bk-${Date.now()}`,
-      farmerName: farmerName.trim() || 'Ramesh Gowda',
+      farmerName: cleanName,
       equipmentName: `${resourceType} (${standingCrop})`,
       image: EQUIPMENT_LIST[0].image,
       dateLabel: `${targetDate} · ${startTime}`,
-      status: 'Pending',
+      status: dispatchAnalysis.probability >= 80 ? 'Confirmed' : 'Pending',
     });
     setSubmitted(true);
   };
@@ -243,9 +294,9 @@ export const RequestResourcePage: React.FC = () => {
         </p>
       </div>
 
-      <div className="grid grid-cols-1 lg:grid-cols-12 gap-6 items-start">
+      <div className="grid grid-cols-1 xl:grid-cols-12 gap-6 items-start">
         {/* Left Main 4-Step Form */}
-        <form onSubmit={handleSubmit} className="lg:col-span-8 flex flex-col gap-6">
+        <form onSubmit={handleSubmit} className="xl:col-span-8 min-w-0 flex flex-col gap-6">
           {/* 1. Select Resource Type */}
           <section className="rounded-xl bg-light-surface-container-lowest border border-light-outline-variant/60 p-6 flex flex-col gap-4">
             <div className="flex items-center gap-2">
@@ -303,7 +354,7 @@ export const RequestResourcePage: React.FC = () => {
                   type="text"
                   value={farmerName}
                   onChange={(e) => setFarmerName(e.target.value)}
-                  className="rounded-lg border-light-outline-variant bg-light-surface-container-lowest px-3.5 py-2.5 text-body-md"
+                  className="w-full rounded-lg border border-light-outline-variant bg-light-surface-container-lowest px-3.5 py-2.5 text-body-md"
                 />
               </div>
 
@@ -315,7 +366,7 @@ export const RequestResourcePage: React.FC = () => {
                   type="text"
                   value={farmName}
                   onChange={(e) => setFarmName(e.target.value)}
-                  className="rounded-lg border-light-outline-variant bg-light-surface-container-lowest px-3.5 py-2.5 text-body-md"
+                  className="w-full rounded-lg border border-light-outline-variant bg-light-surface-container-lowest px-3.5 py-2.5 text-body-md"
                 />
               </div>
 
@@ -329,7 +380,7 @@ export const RequestResourcePage: React.FC = () => {
                     value={locationInput}
                     onChange={(e) => setLocationInput(e.target.value)}
                     placeholder="Enter city (e.g. Jaipur, Mandya)"
-                    className="flex-1 min-w-0 border-0 bg-transparent px-3 py-2.5 text-body-md focus:ring-0"
+                    className="flex-1 min-w-0 border-0 bg-transparent px-3 py-2.5 text-body-md focus:outline-none"
                   />
                   <button
                     type="button"
@@ -353,7 +404,7 @@ export const RequestResourcePage: React.FC = () => {
                   type="text"
                   value={standingCrop}
                   onChange={(e) => setStandingCrop(e.target.value)}
-                  className="rounded-lg border-light-outline-variant bg-light-surface-container-lowest px-3.5 py-2.5 text-body-md"
+                  className="w-full rounded-lg border border-light-outline-variant bg-light-surface-container-lowest px-3.5 py-2.5 text-body-md"
                 />
               </div>
 
@@ -364,7 +415,7 @@ export const RequestResourcePage: React.FC = () => {
                 <select
                   value={cropStage}
                   onChange={(e) => setCropStage(e.target.value)}
-                  className="rounded-lg border-light-outline-variant bg-light-surface-container-lowest px-3.5 py-2.5 text-body-md"
+                  className="w-full rounded-lg border border-light-outline-variant bg-light-surface-container-lowest px-3.5 py-2.5 text-body-md"
                 >
                   {CROP_STAGES.map((stage) => (
                     <option key={stage} value={stage}>
@@ -391,7 +442,7 @@ export const RequestResourcePage: React.FC = () => {
                 </div>
               </div>
 
-              <div className="flex items-center gap-4 text-label-md font-label text-light-on-surface-variant tabular-nums">
+              <div className="flex flex-wrap items-center gap-4 text-label-md font-label text-light-on-surface-variant tabular-nums">
                 <span className="inline-flex items-center gap-1">
                   <span className="material-symbols-outlined text-[16px] text-light-primary">
                     water_drop
@@ -469,7 +520,7 @@ export const RequestResourcePage: React.FC = () => {
                   type="date"
                   value={targetDate}
                   onChange={(e) => setTargetDate(e.target.value)}
-                  className="rounded-lg border-light-outline-variant bg-light-surface-container-lowest px-3.5 py-2.5 text-body-md tabular-nums"
+                  className="w-full rounded-lg border border-light-outline-variant bg-light-surface-container-lowest px-3.5 py-2.5 text-body-md tabular-nums"
                 />
               </div>
 
@@ -481,7 +532,7 @@ export const RequestResourcePage: React.FC = () => {
                   type="time"
                   value={startTime}
                   onChange={(e) => setStartTime(e.target.value)}
-                  className="rounded-lg border-light-outline-variant bg-light-surface-container-lowest px-3.5 py-2.5 text-body-md tabular-nums"
+                  className="w-full rounded-lg border border-light-outline-variant bg-light-surface-container-lowest px-3.5 py-2.5 text-body-md tabular-nums"
                 />
               </div>
 
@@ -495,7 +546,7 @@ export const RequestResourcePage: React.FC = () => {
                   max={24}
                   value={durationHours}
                   onChange={(e) => setDurationHours(Math.max(1, Number(e.target.value) || 1))}
-                  className="rounded-lg border-light-outline-variant bg-light-surface-container-lowest px-3.5 py-2.5 text-body-md tabular-nums"
+                  className="w-full rounded-lg border border-light-outline-variant bg-light-surface-container-lowest px-3.5 py-2.5 text-body-md tabular-nums"
                 />
               </div>
 
@@ -516,30 +567,81 @@ export const RequestResourcePage: React.FC = () => {
             </div>
           </section>
 
-          {/* 4. AI Priority Assessment */}
+          {/* 4. Probability of Dispatch (Priority Queue Analysis) */}
           <section className="rounded-xl bg-light-surface-container-lowest border border-light-outline-variant/60 p-6 flex flex-col gap-4">
-            <div className="flex items-center justify-between">
+            <div className="flex flex-wrap items-center justify-between gap-2">
               <div className="flex items-center gap-2">
                 <span className="material-symbols-outlined text-[20px] text-light-primary">
                   auto_awesome
                 </span>
                 <h3 className="font-title text-title-md text-light-on-surface">
-                  4. AI Priority Assessment
+                  4. Probability of Dispatch
                 </h3>
               </div>
               <span className="px-2.5 py-1 rounded-md bg-success-container/60 text-on-success-container font-label text-label-sm">
-                AUTO-PREDICTED
+                PRIORITY QUEUE ANALYSED
               </span>
             </div>
 
+            {/* Main Probability of Dispatch Card */}
+            <div className="rounded-xl border border-success/50 bg-success-container/15 p-5 flex flex-col gap-3">
+              <div className="flex flex-wrap items-center justify-between gap-3">
+                <div>
+                  <span className="text-label-sm font-label text-light-on-surface-variant">
+                    Dispatch Probability for {resourceType}
+                  </span>
+                  <div className="flex items-baseline gap-2.5 mt-0.5">
+                    <span className="font-headline text-display-md-mobile text-light-primary tabular-nums">
+                      {dispatchAnalysis.probability}%
+                    </span>
+                    <span
+                      className={`px-2.5 py-0.5 rounded-full font-label text-label-sm ${
+                        dispatchAnalysis.probability >= 80
+                          ? 'bg-success-container text-on-success-container'
+                          : 'bg-warning-container text-on-warning-container'
+                      }`}
+                    >
+                      {dispatchAnalysis.tier}
+                    </span>
+                  </div>
+                </div>
+
+                <div className="text-right">
+                  <div className="text-label-sm text-light-on-surface-variant">
+                    Projected Queue Position
+                  </div>
+                  <div className="font-title text-title-md text-light-primary tabular-nums">
+                    Rank #{dispatchAnalysis.projectedRank} of {dispatchAnalysis.totalInQueue}
+                  </div>
+                </div>
+              </div>
+
+              <div className="w-full h-3 rounded-full bg-light-surface-container-high overflow-hidden">
+                <div
+                  className="h-full rounded-full bg-light-primary transition-all duration-300"
+                  style={{ width: `${dispatchAnalysis.probability}%` }}
+                />
+              </div>
+
+              <p className="text-body-md text-light-on-surface-variant">
+                Based on your <strong>{totalPriorityScore} priority points</strong> (Weather +
+                {weather.weatherBonus}, Stage +{stageBonus}, Readiness +{readinessBonus}), you
+                outrank <strong>{dispatchAnalysis.outranked}</strong> competing{' '}
+                <strong>{resourceType}</strong> requests in the priority list (avg score:{' '}
+                {dispatchAnalysis.avgQueueScore} pts) with{' '}
+                <strong>{dispatchAnalysis.availableUnits}</strong> matching units available nearby.
+              </p>
+            </div>
+
+            {/* Supporting Weather Risk & Urgency Level */}
             <div className="grid grid-cols-1 sm:grid-cols-2 gap-4">
-              <div className="rounded-xl border border-success/50 bg-success-container/15 p-4 flex flex-col gap-2">
+              <div className="rounded-xl border border-light-outline-variant/60 bg-light-surface-container-low p-4 flex flex-col gap-1.5">
                 <div className="flex items-center justify-between">
                   <span className="text-label-sm font-label text-light-on-surface-variant">
                     Weather Risk
                   </span>
-                  <span className="px-2 py-0.5 rounded bg-light-surface-container-low text-label-sm font-label text-light-primary">
-                    AI AUTO-SET
+                  <span className="px-2 py-0.5 rounded bg-light-surface-container-lowest text-label-sm font-label text-light-primary">
+                    +{weather.weatherBonus} pts
                   </span>
                 </div>
                 <div className="font-title text-title-md text-light-primary">
@@ -550,24 +652,25 @@ export const RequestResourcePage: React.FC = () => {
                     : 'Low Risk'}
                 </div>
                 <div className="text-label-sm text-light-on-surface-variant tabular-nums">
-                  Precipitation probability: {weather.rainProb}% • Wind: {weather.windKmh} km/h
+                  Rain: {weather.rainProb}% • Wind: {weather.windKmh} km/h
                 </div>
               </div>
 
-              <div className="rounded-xl border border-success/50 bg-success-container/15 p-4 flex flex-col gap-2">
+              <div className="rounded-xl border border-light-outline-variant/60 bg-light-surface-container-low p-4 flex flex-col gap-1.5">
                 <div className="flex items-center justify-between">
                   <span className="text-label-sm font-label text-light-on-surface-variant">
-                    Urgency Level
+                    Priority Points Total
                   </span>
-                  <span className="px-2 py-0.5 rounded bg-light-surface-container-low text-label-sm font-label text-light-primary">
+                  <span className="px-2 py-0.5 rounded bg-light-surface-container-lowest text-label-sm font-label text-light-primary">
                     AI AUTO-SET
                   </span>
                 </div>
-                <div className="font-title text-title-md text-light-primary">
-                  {urgencyBonus >= 18 ? 'Critical' : urgencyBonus > 0 ? 'Elevated' : 'Standard'}
+                <div className="font-title text-title-md text-light-primary tabular-nums">
+                  {totalPriorityScore} / 100 pts (
+                  {urgencyBonus >= 18 ? 'Critical' : urgencyBonus > 0 ? 'Elevated' : 'Standard'})
                 </div>
-                <div className="text-label-sm text-light-on-surface-variant tabular-nums">
-                  AI urgency bonus: +{urgencyBonus} pts
+                <div className="text-label-sm text-light-on-surface-variant">
+                  Compared against live Priority Queue
                 </div>
               </div>
             </div>
@@ -579,7 +682,7 @@ export const RequestResourcePage: React.FC = () => {
               <select
                 value={cropReadiness}
                 onChange={(e) => setCropReadiness(e.target.value)}
-                className="rounded-lg border-light-outline-variant bg-light-surface-container-lowest px-3.5 py-2.5 text-body-md"
+                className="w-full rounded-lg border border-light-outline-variant bg-light-surface-container-lowest px-3.5 py-2.5 text-body-md"
               >
                 {READINESS_OPTIONS.map((opt) => (
                   <option key={opt} value={opt}>
@@ -601,8 +704,8 @@ export const RequestResourcePage: React.FC = () => {
             <div className="rounded-xl bg-success-container text-on-success-container p-4 flex flex-wrap items-center justify-between gap-3">
               <span className="text-body-md">
                 <strong>{resourceType}</strong> request for <strong>{farmerName}</strong> (
-                {weather.cityLabel}) queued with Priority Score{' '}
-                <strong>{totalPriorityScore}/100</strong>.
+                {weather.cityLabel}) queued with <strong>{dispatchAnalysis.probability}%</strong>{' '}
+                dispatch probability (Score: {totalPriorityScore}/100).
               </span>
               <Link
                 to="/priority-queue"
@@ -615,46 +718,54 @@ export const RequestResourcePage: React.FC = () => {
         </form>
 
         {/* Right Live Dispatch Summary Sidebar */}
-        <aside className="lg:col-span-4 rounded-xl bg-light-surface-container-lowest border border-light-outline-variant/60 p-5 flex flex-col gap-4 sticky top-24">
-          <div className="flex items-center justify-between">
+        <aside className="xl:col-span-4 min-w-0 rounded-xl bg-light-surface-container-lowest border border-light-outline-variant/60 p-5 flex flex-col gap-4 sticky top-24">
+          <div className="flex items-center justify-between gap-2 flex-wrap">
             <span className="px-2.5 py-0.5 rounded bg-success-container text-on-success-container font-label text-label-sm">
               LIVE DISPATCH
             </span>
             <span className="font-headline text-title-md text-light-primary tabular-nums">
-              Score: {totalPriorityScore}/100
+              Dispatch: {dispatchAnalysis.probability}%
             </span>
           </div>
 
           <h3 className="font-title text-title-lg text-light-on-surface">Request Summary</h3>
 
           <div className="flex flex-col gap-2.5 text-body-md">
-            <div className="p-3 rounded-lg bg-light-surface-container-low flex items-center justify-between">
-              <span className="text-light-on-surface-variant">Resource</span>
-              <span className="font-label text-label-md">{resourceType}</span>
+            <div className="p-3 rounded-lg bg-light-surface-container-low flex items-center justify-between gap-2">
+              <span className="text-light-on-surface-variant shrink-0">Resource</span>
+              <span className="font-label text-label-md text-right truncate">{resourceType}</span>
             </div>
-            <div className="p-3 rounded-lg bg-light-surface-container-low flex items-center justify-between">
-              <span className="text-light-on-surface-variant">Target Date</span>
+            <div className="p-3 rounded-lg bg-light-surface-container-low flex items-center justify-between gap-2">
+              <span className="text-light-on-surface-variant shrink-0">Priority Score</span>
+              <span className="font-label text-label-md text-light-primary tabular-nums">
+                {totalPriorityScore} / 100
+              </span>
+            </div>
+            <div className="p-3 rounded-lg bg-light-surface-container-low flex items-center justify-between gap-2">
+              <span className="text-light-on-surface-variant shrink-0">Queue Rank</span>
+              <span className="font-label text-label-md tabular-nums">
+                #{dispatchAnalysis.projectedRank} of {dispatchAnalysis.totalInQueue}
+              </span>
+            </div>
+            <div className="p-3 rounded-lg bg-light-surface-container-low flex items-center justify-between gap-2">
+              <span className="text-light-on-surface-variant shrink-0">Target Date</span>
               <span className="font-label text-label-md tabular-nums">{targetDate}</span>
             </div>
-            <div className="p-3 rounded-lg bg-light-surface-container-low flex items-center justify-between">
-              <span className="text-light-on-surface-variant">Schedule</span>
+            <div className="p-3 rounded-lg bg-light-surface-container-low flex items-center justify-between gap-2">
+              <span className="text-light-on-surface-variant shrink-0">Schedule</span>
               <span className="font-label text-label-md tabular-nums">
                 {startTime} – {endTime}
               </span>
             </div>
-            <div className="p-3 rounded-lg bg-light-surface-container-low flex items-center justify-between">
-              <span className="text-light-on-surface-variant">Duration</span>
-              <span className="font-label text-label-md tabular-nums">{durationHours} hrs</span>
-            </div>
-            <div className="p-3 rounded-lg bg-light-surface-container-low flex items-center justify-between">
-              <span className="text-light-on-surface-variant">Crop &amp; Stage</span>
-              <span className="font-label text-label-md text-right">
+            <div className="p-3 rounded-lg bg-light-surface-container-low flex items-center justify-between gap-2">
+              <span className="text-light-on-surface-variant shrink-0">Crop &amp; Stage</span>
+              <span className="font-label text-label-md text-right truncate">
                 {standingCrop} · {cropStage}
               </span>
             </div>
-            <div className="p-3 rounded-lg bg-light-surface-container-low flex items-center justify-between">
-              <span className="text-light-on-surface-variant">AI Weather</span>
-              <span className="font-label text-label-md">
+            <div className="p-3 rounded-lg bg-light-surface-container-low flex items-center justify-between gap-2">
+              <span className="text-light-on-surface-variant shrink-0">AI Weather</span>
+              <span className="font-label text-label-md text-right truncate">
                 {weather.tempC}°C · {weather.status}
               </span>
             </div>
@@ -671,13 +782,13 @@ export const RequestResourcePage: React.FC = () => {
               <span className="material-symbols-outlined text-[16px] text-success">
                 check_circle
               </span>
-              <span>Standby unit protection enabled</span>
+              <span>Priority queue analysed ({dispatchAnalysis.totalInQueue} entries)</span>
             </div>
             <div className="flex items-center gap-2">
               <span className="material-symbols-outlined text-[16px] text-success">
                 check_circle
               </span>
-              <span>Weather telemetry synced ({weather.cityLabel})</span>
+              <span className="truncate">Weather telemetry synced ({weather.cityLabel})</span>
             </div>
           </div>
         </aside>
@@ -685,4 +796,3 @@ export const RequestResourcePage: React.FC = () => {
     </DashboardLayout>
   );
 };
-

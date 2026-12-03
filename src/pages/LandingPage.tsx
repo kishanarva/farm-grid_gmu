@@ -21,7 +21,7 @@ interface FeatureDetail {
   highlights: { title: string; detail: string; icon: string }[];
 }
 
-const FEATURE_TABS: FeatureDetail[] = [
+const FEATURE_SECTIONS: FeatureDetail[] = [
   {
     id: 'key-features',
     tabLabel: 'Key Features',
@@ -195,32 +195,21 @@ const FEATURE_TABS: FeatureDetail[] = [
   },
 ];
 
-const HASH_TO_TAB: Record<string, FeatureTabId> = {
-  '#key-features': 'key-features',
-  '#equipment': 'equipment',
-  '#farmer-portal': 'farmer-portal',
-  '#priority-queue': 'priority-queue',
-  '#voice-ai': 'voice-ai',
-};
+const VALID_HASH_IDS = new Set<string>(FEATURE_SECTIONS.map((s) => s.id));
 
 export const LandingPage: React.FC = () => {
   const [showDemoModal, setShowDemoModal] = useState(false);
-  const [activeFeatureTab, setActiveFeatureTab] = useState<FeatureTabId>('key-features');
   const { t } = useLanguage();
   const location = useLocation();
 
   useEffect(() => {
-    const mapped = HASH_TO_TAB[location.hash];
-    if (mapped) {
-      setActiveFeatureTab(mapped);
+    const targetId = location.hash.replace(/^#/, '');
+    if (targetId && VALID_HASH_IDS.has(targetId)) {
       setTimeout(() => {
-        document.getElementById('key-features')?.scrollIntoView({ behavior: 'smooth' });
+        document.getElementById(targetId)?.scrollIntoView({ behavior: 'smooth' });
       }, 60);
     }
   }, [location.hash]);
-
-  const activeFeature =
-    FEATURE_TABS.find((f) => f.id === activeFeatureTab) || FEATURE_TABS[0];
 
   return (
     <div className="min-h-screen flex flex-col bg-[#F2F3ED] text-[#17251C]">
@@ -270,7 +259,6 @@ export const LandingPage: React.FC = () => {
             href="#key-features"
             onClick={(e) => {
               e.preventDefault();
-              setActiveFeatureTab('key-features');
               document.getElementById('key-features')?.scrollIntoView({ behavior: 'smooth' });
             }}
             className="mt-8 inline-flex items-center gap-1.5 px-4 py-1.5 rounded-full bg-[#FFFFFF]/85 border border-[#E5EAE5] text-[#075C35] font-label text-[12px] font-semibold shadow-sm hover:bg-white transition-colors"
@@ -280,109 +268,107 @@ export const LandingPage: React.FC = () => {
           </a>
         </section>
 
-        {/* Scrollable How It Works & Feature Explorer (No Direct Portal Opening) */}
-        <section
-          id="key-features"
-          className="w-full py-16 md:py-20 px-6 md:px-12 bg-[#F7F9F4] border-t border-[#E5EAE5]"
-        >
-          <div className="max-w-6xl mx-auto flex flex-col gap-8">
-            <div className="flex flex-col md:flex-row md:items-end justify-between gap-4">
-              <div className="max-w-2xl">
-                <span className="inline-flex items-center px-3 py-1 rounded-full bg-[#E9F5EA] text-[#075C35] font-label text-[12px] font-semibold">
-                  HOW IT WORKS &amp; KEY FEATURES
-                </span>
-                <h2 className="font-display text-[28px] md:text-[36px] font-bold tracking-[-0.025em] text-[#17251C] mt-2">
-                  Explore FarmGrid Modules Before You Sign In
-                </h2>
-                <p className="text-[15px] text-[#526058] mt-1.5">
-                  Select any tab below to see how each part of FarmGrid works and what features it
-                  includes.
-                </p>
-              </div>
-              <Link
-                to="/auth"
-                className="inline-flex items-center gap-2 px-5 py-2.5 rounded-full bg-[#075C35] text-white font-label text-[13px] font-semibold hover:bg-[#16834B] transition-colors w-fit shrink-0"
-              >
-                <span>{t('getStarted')}</span>
-                <span className="material-symbols-outlined text-[16px]">arrow_forward</span>
-              </Link>
-            </div>
-
-            {/* Interactive Feature Module Switcher */}
-            <div className="flex flex-wrap gap-2">
-              {FEATURE_TABS.map((tab) => {
-                const active = tab.id === activeFeatureTab;
-                return (
-                  <button
-                    key={tab.id}
-                    type="button"
-                    onClick={() => setActiveFeatureTab(tab.id)}
-                    className={`inline-flex items-center gap-2 px-4 py-2 rounded-full font-label text-[13px] font-semibold transition-colors ${
-                      active
-                        ? 'bg-[#075C35] text-white shadow-sm'
-                        : 'bg-white text-[#526058] border border-[#E5EAE5] hover:border-[#16834B] hover:text-[#075C35]'
-                    }`}
-                  >
-                    <span className="material-symbols-outlined text-[17px]">{tab.icon}</span>
-                    <span>{tab.tabLabel}</span>
-                  </button>
-                );
-              })}
-            </div>
-
-            {/* Selected Module Walkthrough Card */}
-            <div className="glass-card p-6 md:p-8 border border-[#E5EAE5] flex flex-col gap-6">
-              <div className="grid grid-cols-1 lg:grid-cols-12 gap-6 items-start">
-                <div className="lg:col-span-5 flex flex-col gap-3">
-                  <span className="inline-flex w-fit px-3 py-1 rounded-full bg-[#E9F5EA] text-[#075C35] font-label text-[11px] font-bold">
-                    {activeFeature.badge}
-                  </span>
-                  <h3 className="font-headline text-[22px] md:text-[26px] font-bold text-[#17251C]">
-                    {activeFeature.headline}
-                  </h3>
-                  <p className="text-[14px] text-[#526058] leading-[1.6]">
-                    {activeFeature.summary}
-                  </p>
-                </div>
-
-                <div className="lg:col-span-7 rounded-2xl bg-[#F7F9F4] border border-[#E5EAE5] p-5 flex flex-col gap-3">
-                  <div className="font-label text-[12px] font-bold uppercase tracking-wide text-[#075C35]">
-                    How It Works
-                  </div>
-                  <ol className="flex flex-col gap-2.5">
-                    {activeFeature.howItWorks.map((step, idx) => (
-                      <li key={step} className="flex items-start gap-3 text-[14px] text-[#17251C]">
-                        <span className="w-6 h-6 rounded-full bg-[#075C35] text-white text-[12px] font-bold flex items-center justify-center shrink-0 mt-0.5">
-                          {idx + 1}
-                        </span>
-                        <span>{step}</span>
-                      </li>
-                    ))}
-                  </ol>
-                </div>
-              </div>
-
-              <div className="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-3 gap-4 pt-2 border-t border-[#E5EAE5]">
-                {activeFeature.highlights.map((item) => (
-                  <article
-                    key={item.title}
-                    className="rounded-xl bg-white border border-[#E5EAE5] p-5 flex flex-col gap-2.5"
-                  >
-                    <span className="w-10 h-10 rounded-xl bg-[#E9F5EA] text-[#075C35] flex items-center justify-center">
-                      <span className="material-symbols-outlined icon-filled text-[20px]">
-                        {item.icon}
+        {/* One-by-One Scrollable Feature Sections (No Tabs, No Direct Portal Opening) */}
+        {FEATURE_SECTIONS.map((section, sectionIdx) => {
+          const isAltBg = sectionIdx % 2 === 1;
+          return (
+            <section
+              key={section.id}
+              id={section.id}
+              className={`scroll-mt-16 w-full min-h-[calc(100vh-64px)] flex items-center py-16 md:py-24 px-6 md:px-12 border-t border-[#E5EAE5] ${
+                isAltBg ? 'bg-[#FFFFFF]' : 'bg-[#F7F9F4]'
+              }`}
+            >
+              <div className="max-w-6xl mx-auto w-full flex flex-col gap-8">
+                <div className="flex flex-col md:flex-row md:items-end justify-between gap-4">
+                  <div className="flex flex-col gap-2">
+                    <span className="inline-flex items-center gap-2 w-fit px-3.5 py-1 rounded-full bg-[#E9F5EA] text-[#075C35] font-label text-[12px] font-bold tracking-wide">
+                      <span className="material-symbols-outlined text-[16px]">{section.icon}</span>
+                      <span>
+                        0{sectionIdx + 1} · {section.badge}
                       </span>
                     </span>
-                    <h4 className="font-title text-[16px] font-bold text-[#17251C]">
-                      {item.title}
-                    </h4>
-                    <p className="text-[13px] text-[#526058] leading-[1.5]">{item.detail}</p>
-                  </article>
-                ))}
+                    <h2 className="font-display text-[28px] md:text-[38px] font-bold tracking-[-0.025em] text-[#17251C]">
+                      {section.headline}
+                    </h2>
+                  </div>
+
+                  {sectionIdx < FEATURE_SECTIONS.length - 1 ? (
+                    <a
+                      href={`#${FEATURE_SECTIONS[sectionIdx + 1].id}`}
+                      onClick={(e) => {
+                        e.preventDefault();
+                        document
+                          .getElementById(FEATURE_SECTIONS[sectionIdx + 1].id)
+                          ?.scrollIntoView({ behavior: 'smooth' });
+                      }}
+                      className="inline-flex items-center gap-1.5 px-4 py-2 rounded-full bg-[#F2F3ED] hover:bg-[#E9F5EA] text-[#075C35] font-label text-[13px] font-semibold transition-colors w-fit shrink-0"
+                    >
+                      <span>Next: {FEATURE_SECTIONS[sectionIdx + 1].tabLabel}</span>
+                      <span className="material-symbols-outlined text-[16px]">
+                        keyboard_arrow_down
+                      </span>
+                    </a>
+                  ) : (
+                    <Link
+                      to="/auth"
+                      className="inline-flex items-center gap-2 px-5 py-2.5 rounded-full bg-[#075C35] text-white font-label text-[13px] font-semibold hover:bg-[#16834B] transition-colors w-fit shrink-0"
+                    >
+                      <span>{t('getStarted')}</span>
+                      <span className="material-symbols-outlined text-[16px]">arrow_forward</span>
+                    </Link>
+                  )}
+                </div>
+
+                <div className="glass-card p-6 md:p-8 border border-[#E5EAE5] flex flex-col gap-6 bg-white/90">
+                  <div className="grid grid-cols-1 lg:grid-cols-12 gap-6 items-start">
+                    <div className="lg:col-span-5 flex flex-col gap-3">
+                      <div className="font-label text-[12px] font-bold uppercase tracking-wide text-[#075C35]">
+                        {section.tabLabel} Overview
+                      </div>
+                      <p className="text-[15px] text-[#526058] leading-[1.65]">{section.summary}</p>
+                    </div>
+
+                    <div className="lg:col-span-7 rounded-2xl bg-[#F7F9F4] border border-[#E5EAE5] p-5 flex flex-col gap-3">
+                      <div className="font-label text-[12px] font-bold uppercase tracking-wide text-[#075C35]">
+                        How It Works
+                      </div>
+                      <ol className="flex flex-col gap-2.5">
+                        {section.howItWorks.map((step, idx) => (
+                          <li key={step} className="flex items-start gap-3 text-[14px] text-[#17251C]">
+                            <span className="w-6 h-6 rounded-full bg-[#075C35] text-white text-[12px] font-bold flex items-center justify-center shrink-0 mt-0.5">
+                              {idx + 1}
+                            </span>
+                            <span>{step}</span>
+                          </li>
+                        ))}
+                      </ol>
+                    </div>
+                  </div>
+
+                  <div className="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-3 gap-4 pt-2 border-t border-[#E5EAE5]">
+                    {section.highlights.map((item) => (
+                      <article
+                        key={item.title}
+                        className="rounded-xl bg-[#F7F9F4]/60 border border-[#E5EAE5] p-5 flex flex-col gap-2.5"
+                      >
+                        <span className="w-10 h-10 rounded-xl bg-[#E9F5EA] text-[#075C35] flex items-center justify-center">
+                          <span className="material-symbols-outlined icon-filled text-[20px]">
+                            {item.icon}
+                          </span>
+                        </span>
+                        <h3 className="font-title text-[16px] font-bold text-[#17251C]">
+                          {item.title}
+                        </h3>
+                        <p className="text-[13px] text-[#526058] leading-[1.5]">{item.detail}</p>
+                      </article>
+                    ))}
+                  </div>
+                </div>
               </div>
-            </div>
-          </div>
-        </section>
+            </section>
+          );
+        })}
       </main>
 
       <footer className="bg-[#FFFFFF] border-t border-[#E5EAE5] py-6 px-6 md:px-12">
@@ -415,19 +401,18 @@ export const LandingPage: React.FC = () => {
               priority queues, verified equipment, and multilingual voice assistance.
             </p>
             <div className="grid grid-cols-2 gap-3">
-              {FEATURE_TABS.filter((f) => f.id !== 'key-features').map((tab) => (
+              {FEATURE_SECTIONS.filter((f) => f.id !== 'key-features').map((section) => (
                 <button
-                  key={tab.id}
+                  key={section.id}
                   type="button"
                   onClick={() => {
-                    setActiveFeatureTab(tab.id);
                     setShowDemoModal(false);
-                    document.getElementById('key-features')?.scrollIntoView({ behavior: 'smooth' });
+                    document.getElementById(section.id)?.scrollIntoView({ behavior: 'smooth' });
                   }}
                   className="p-3 rounded-xl bg-[#E9F5EA] hover:bg-[#D7ECD9] flex items-center gap-2 font-label text-[13px] font-semibold text-[#075C35] text-left"
                 >
-                  <span className="material-symbols-outlined text-[18px]">{tab.icon}</span>
-                  <span>{tab.tabLabel}</span>
+                  <span className="material-symbols-outlined text-[18px]">{section.icon}</span>
+                  <span>{section.tabLabel}</span>
                 </button>
               ))}
             </div>

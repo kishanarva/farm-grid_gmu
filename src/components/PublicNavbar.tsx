@@ -31,7 +31,8 @@ export const PublicNavbar: React.FC<{ transparent?: boolean }> = ({ transparent 
 
     if (location.pathname === '/') {
       navigate(`/${hash}`);
-      document.getElementById('key-features')?.scrollIntoView({ behavior: 'smooth' });
+      const targetId = hash.replace(/^#/, '');
+      document.getElementById(targetId)?.scrollIntoView({ behavior: 'smooth' });
     } else {
       navigate(`/${hash}`);
     }

@@ -1,0 +1,66 @@
+import 'dotenv/config';
+import path from 'node:path';
+import fs from 'node:fs';
+import { fileURLToPath } from 'node:url';
+import express from 'express';
+import cors from 'cors';
+import { SUPABASE_URL, supabasePublic } from './lib/supabase.mjs';
+import weatherRouter from './routes/weather.mjs';
+import aiRouter, { voiceRouter } from './routes/ai.mjs';
+import bookingsRouter, { healingRouter } from './routes/bookings.mjs';
+import paymentsRouter from './routes/payments.mjs';
+import adminRouter from './routes/admin.mjs';
+
+const __dirname = path.dirname(fileURLToPath(import.meta.url));
+const PORT = Number(process.env.PORT || 4000);
+
+const app = express();
+app.use(cors());
+app.use(express.json({ limit: '4mb' }));
+
+app.get('/api/health', async (_req, res) => {
+  try {
+    const { error } = await supabasePublic.from('equipment').select('id').limit(1);
+    res.json({
+      status: 'ok',
+      service: 'farmgrid-backend',
+      supabaseUrl: SUPABASE_URL,
+      supabaseConnected: !error,
+      timestamp: new Date().toISOString(),
+    });
+  } catch (err) {
+    res.status(500).json({
+      status: 'error',
+      error: err instanceof Error ? err.message : 'Health check failed',
+    });
+  }
+});
+
+app.use('/api/weather', weatherRouter);
+app.use('/api/ai', aiRouter);
+app.use('/api/voice', voiceRouter);
+app.use('/api/bookings', bookingsRouter);
+app.use('/api/healing', healingRouter);
+app.use('/api/payments', paymentsRouter);
+app.use('/api/admin', adminRouter);
+
+// Serve Vite production bundle when dist/ exists in production mode
+const distDir = path.resolve(__dirname, '..', 'dist');
+if (process.env.NODE_ENV === 'production' && fs.existsSync(distDir)) {
+  app.use(express.static(distDir));
+  app.get('*', (_req, res) => {
+    res.sendFile(path.join(distDir, 'index.html'));
+  });
+}
+
+app.use((err, _req, res, _next) => {
+  const statusCode = err?.status || err?.statusCode || 500;
+  res.status(statusCode).json({
+    error: statusCode === 400 ? 'Invalid JSON request body' : 'Internal server error',
+    details: err instanceof Error ? err.message : 'Unexpected failure',
+  });
+});
+
+app.listen(PORT, () => {
+  console.log(`FarmGrid backend running on http://localhost:${PORT} (Supabase: ${SUPABASE_URL})`);
+});

@@ -9,8 +9,17 @@ interface OwnerVehicle {
   name: string;
   category: string;
   horsepower: string;
+  fuelType: string;
+  registrationNo: string;
+  modelYear: string;
   ratePerHour: number;
+  dailyRate: number;
+  deposit: number;
+  operatorIncluded: boolean;
   serviceLocation: string;
+  serviceRadiusKm: number;
+  description: string;
+  image: string;
   status: 'Available' | 'On Field' | 'Maintenance';
   revenue: number;
   hoursWorked: number;
@@ -40,8 +49,17 @@ const INITIAL_VEHICLES: OwnerVehicle[] = EQUIPMENT_LIST.slice(0, 5).map((eq, idx
   name: eq.name,
   category: eq.categoryLabel,
   horsepower: eq.horsepower,
+  fuelType: eq.fuelOrDrive,
+  registrationNo: `KA-11-AG-${1040 + idx}`,
+  modelYear: String(2022 + (idx % 3)),
   ratePerHour: eq.pricePerHour,
+  dailyRate: eq.pricePerHour * 7,
+  deposit: 2000,
+  operatorIncluded: true,
   serviceLocation: eq.ownerVillage,
+  serviceRadiusKm: 25,
+  description: eq.description,
+  image: eq.image,
   status: eq.status === 'Booked Today' ? 'On Field' : 'Available',
   revenue: [18700, 12800, 32500, 6600, 14720][idx] ?? 8500,
   hoursWorked: [22, 16, 13, 12, 16][idx] ?? 10,
@@ -121,11 +139,33 @@ export const OwnerDashboardPage: React.FC = () => {
 
   // Register Machinery form state
   const [newName, setNewName] = useState('');
+  const [newRegNo, setNewRegNo] = useState('KA-11-AG-4820');
   const [newCategory, setNewCategory] = useState('Tractor');
+  const [newModelYear, setNewModelYear] = useState('2024');
   const [newHp, setNewHp] = useState('60 HP');
+  const [newFuel, setNewFuel] = useState('Diesel');
   const [newRate, setNewRate] = useState(900);
+  const [newDailyRate, setNewDailyRate] = useState(6300);
+  const [newDeposit, setNewDeposit] = useState(2000);
+  const [newOperator, setNewOperator] = useState('Yes');
   const [newLocation, setNewLocation] = useState('Mandya North');
+  const [newRadius, setNewRadius] = useState(25);
+  const [newDescription, setNewDescription] = useState(
+    'Well-maintained machinery with GPS tracking, dual clutch PTO, and trained operator.'
+  );
+  const [newImage, setNewImage] = useState<string>(EQUIPMENT_LIST[0].image);
+  const [rcVerified, setRcVerified] = useState(true);
   const [registeredMsg, setRegisteredMsg] = useState('');
+
+  const handleImageUpload = (e: React.ChangeEvent<HTMLInputElement>) => {
+    const file = e.target.files?.[0];
+    if (!file) return;
+    const reader = new FileReader();
+    reader.onload = () => {
+      if (typeof reader.result === 'string') setNewImage(reader.result);
+    };
+    reader.readAsDataURL(file);
+  };
 
   const totalRevenue = vehicles.reduce((acc, v) => acc + v.revenue, 0);
   const totalHours = vehicles.reduce((acc, v) => acc + v.hoursWorked, 0);
@@ -147,14 +187,23 @@ export const OwnerDashboardPage: React.FC = () => {
       name: newName.trim(),
       category: newCategory,
       horsepower: newHp.trim() || '50 HP',
+      fuelType: newFuel,
+      registrationNo: newRegNo.trim() || 'KA-11-AG-0001',
+      modelYear: newModelYear.trim() || '2024',
       ratePerHour: Number(newRate) || 850,
+      dailyRate: Number(newDailyRate) || 6000,
+      deposit: Number(newDeposit) || 2000,
+      operatorIncluded: newOperator === 'Yes',
       serviceLocation: newLocation.trim() || 'Mandya',
+      serviceRadiusKm: Number(newRadius) || 25,
+      description: newDescription.trim(),
+      image: newImage,
       status: 'Available',
       revenue: 0,
       hoursWorked: 0,
     };
     setVehicles((prev) => [item, ...prev]);
-    setRegisteredMsg(`${item.name} registered for ${item.serviceLocation}!`);
+    setRegisteredMsg(`${item.name} (${item.registrationNo}) registered for ${item.serviceLocation}!`);
     setNewName('');
   };
 
@@ -373,21 +422,66 @@ export const OwnerDashboardPage: React.FC = () => {
 
           {/* Register Machinery Tab */}
           {activeTab === 'register' && (
-            <section className="glass-card p-6 max-w-2xl flex flex-col gap-5">
+            <section className="glass-card p-6 max-w-4xl flex flex-col gap-5">
               <div>
                 <h2 className="font-headline text-[22px] font-bold text-[#17251C]">
                   Register New Machinery
                 </h2>
                 <p className="text-[14px] text-[#718078]">
-                  Add a tractor, harvester, or implement and set the location where you can provide
-                  it.
+                  Provide complete rental details, service location, pricing, and a vehicle photo.
                 </p>
               </div>
 
-              <form onSubmit={handleRegisterMachinery} className="grid grid-cols-1 sm:grid-cols-2 gap-4">
+              <form
+                onSubmit={handleRegisterMachinery}
+                className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-3 gap-4"
+              >
+                {/* Vehicle Photo Upload & Preview */}
+                <div className="sm:col-span-2 lg:col-span-3 p-4 rounded-xl bg-[#F7F9F4] border border-[#E5EAE5] flex flex-wrap items-center gap-4">
+                  <div className="w-32 h-24 rounded-xl bg-[#E9F5EA] border border-[#16834B]/20 overflow-hidden flex items-center justify-center shrink-0">
+                    {newImage ? (
+                      <img
+                        src={newImage}
+                        alt="Vehicle preview"
+                        onError={(e) => {
+                          e.currentTarget.style.display = 'none';
+                        }}
+                        className="w-full h-full object-cover"
+                      />
+                    ) : (
+                      <span className="material-symbols-outlined text-[32px] text-[#075C35]">
+                        agriculture
+                      </span>
+                    )}
+                  </div>
+                  <div className="flex-1 min-w-[220px] flex flex-col gap-2">
+                    <label className="text-[12px] font-semibold text-[#17251C]">
+                      Vehicle Picture (Upload Photo or Paste Image URL)
+                    </label>
+                    <div className="flex flex-wrap items-center gap-2">
+                      <label className="cursor-pointer px-4 py-2 rounded-full bg-[#E9F5EA] text-[#075C35] font-label text-[12px] font-semibold hover:bg-[#D7ECD9]">
+                        <span>Upload Photo</span>
+                        <input
+                          type="file"
+                          accept="image/*"
+                          onChange={handleImageUpload}
+                          className="hidden"
+                        />
+                      </label>
+                      <input
+                        type="url"
+                        value={newImage}
+                        onChange={(e) => setNewImage(e.target.value)}
+                        placeholder="Or paste image URL..."
+                        className="flex-1 min-w-[180px] rounded-xl border border-[#E5EAE5] bg-white px-3 py-1.5 text-[13px]"
+                      />
+                    </div>
+                  </div>
+                </div>
+
                 <div className="sm:col-span-2 flex flex-col gap-1.5">
                   <label className="text-[12px] font-semibold text-[#718078]">
-                    Vehicle / Machinery Name
+                    Vehicle / Machinery Name *
                   </label>
                   <input
                     type="text"
@@ -398,6 +492,20 @@ export const OwnerDashboardPage: React.FC = () => {
                     className="rounded-xl border border-[#E5EAE5] bg-white px-4 py-2.5 text-[14px]"
                   />
                 </div>
+
+                <div className="flex flex-col gap-1.5">
+                  <label className="text-[12px] font-semibold text-[#718078]">
+                    Registration / Plate No.
+                  </label>
+                  <input
+                    type="text"
+                    value={newRegNo}
+                    onChange={(e) => setNewRegNo(e.target.value)}
+                    placeholder="KA-11-AG-4820"
+                    className="rounded-xl border border-[#E5EAE5] bg-white px-4 py-2.5 text-[14px]"
+                  />
+                </div>
+
                 <div className="flex flex-col gap-1.5">
                   <label className="text-[12px] font-semibold text-[#718078]">Category</label>
                   <select
@@ -408,10 +516,24 @@ export const OwnerDashboardPage: React.FC = () => {
                     <option>Tractor</option>
                     <option>Harvester</option>
                     <option>Rotavator</option>
+                    <option>Power Tiller</option>
+                    <option>Seed Drill</option>
+                    <option>Cultivator</option>
                     <option>Sprayer</option>
                     <option>Thresher</option>
                   </select>
                 </div>
+
+                <div className="flex flex-col gap-1.5">
+                  <label className="text-[12px] font-semibold text-[#718078]">Model Year</label>
+                  <input
+                    type="text"
+                    value={newModelYear}
+                    onChange={(e) => setNewModelYear(e.target.value)}
+                    className="rounded-xl border border-[#E5EAE5] bg-white px-4 py-2.5 text-[14px] tabular-nums"
+                  />
+                </div>
+
                 <div className="flex flex-col gap-1.5">
                   <label className="text-[12px] font-semibold text-[#718078]">
                     Horsepower / Capacity
@@ -423,6 +545,23 @@ export const OwnerDashboardPage: React.FC = () => {
                     className="rounded-xl border border-[#E5EAE5] bg-white px-4 py-2.5 text-[14px]"
                   />
                 </div>
+
+                <div className="flex flex-col gap-1.5">
+                  <label className="text-[12px] font-semibold text-[#718078]">
+                    Fuel / Drive Type
+                  </label>
+                  <select
+                    value={newFuel}
+                    onChange={(e) => setNewFuel(e.target.value)}
+                    className="rounded-xl border border-[#E5EAE5] bg-white px-4 py-2.5 text-[14px]"
+                  >
+                    <option>Diesel</option>
+                    <option>PTO</option>
+                    <option>Electric / Battery</option>
+                    <option>3-Point Hitch</option>
+                  </select>
+                </div>
+
                 <div className="flex flex-col gap-1.5">
                   <label className="text-[12px] font-semibold text-[#718078]">
                     Hourly Rate (₹/hr)
@@ -435,9 +574,50 @@ export const OwnerDashboardPage: React.FC = () => {
                     className="rounded-xl border border-[#E5EAE5] bg-white px-4 py-2.5 text-[14px] tabular-nums"
                   />
                 </div>
+
                 <div className="flex flex-col gap-1.5">
                   <label className="text-[12px] font-semibold text-[#718078]">
-                    Service Location (Where You Provide Vehicle)
+                    Full-Day Rate (₹/day)
+                  </label>
+                  <input
+                    type="number"
+                    min={1000}
+                    value={newDailyRate}
+                    onChange={(e) => setNewDailyRate(Number(e.target.value))}
+                    className="rounded-xl border border-[#E5EAE5] bg-white px-4 py-2.5 text-[14px] tabular-nums"
+                  />
+                </div>
+
+                <div className="flex flex-col gap-1.5">
+                  <label className="text-[12px] font-semibold text-[#718078]">
+                    Security Deposit (₹)
+                  </label>
+                  <input
+                    type="number"
+                    min={0}
+                    value={newDeposit}
+                    onChange={(e) => setNewDeposit(Number(e.target.value))}
+                    className="rounded-xl border border-[#E5EAE5] bg-white px-4 py-2.5 text-[14px] tabular-nums"
+                  />
+                </div>
+
+                <div className="flex flex-col gap-1.5">
+                  <label className="text-[12px] font-semibold text-[#718078]">
+                    Operator Included
+                  </label>
+                  <select
+                    value={newOperator}
+                    onChange={(e) => setNewOperator(e.target.value)}
+                    className="rounded-xl border border-[#E5EAE5] bg-white px-4 py-2.5 text-[14px]"
+                  >
+                    <option value="Yes">Yes — Trained Operator Included</option>
+                    <option value="No">No — Self-Drive Only</option>
+                  </select>
+                </div>
+
+                <div className="flex flex-col gap-1.5">
+                  <label className="text-[12px] font-semibold text-[#718078]">
+                    Service Location (Where Provided)
                   </label>
                   <input
                     type="text"
@@ -447,7 +627,44 @@ export const OwnerDashboardPage: React.FC = () => {
                     className="rounded-xl border border-[#E5EAE5] bg-white px-4 py-2.5 text-[14px]"
                   />
                 </div>
-                <div className="sm:col-span-2 pt-2">
+
+                <div className="flex flex-col gap-1.5">
+                  <label className="text-[12px] font-semibold text-[#718078]">
+                    Service Radius (km)
+                  </label>
+                  <input
+                    type="number"
+                    min={5}
+                    max={100}
+                    value={newRadius}
+                    onChange={(e) => setNewRadius(Number(e.target.value))}
+                    className="rounded-xl border border-[#E5EAE5] bg-white px-4 py-2.5 text-[14px] tabular-nums"
+                  />
+                </div>
+
+                <div className="sm:col-span-2 lg:col-span-3 flex flex-col gap-1.5">
+                  <label className="text-[12px] font-semibold text-[#718078]">
+                    Equipment Description &amp; Features
+                  </label>
+                  <textarea
+                    rows={2}
+                    value={newDescription}
+                    onChange={(e) => setNewDescription(e.target.value)}
+                    className="rounded-xl border border-[#E5EAE5] bg-white px-4 py-2.5 text-[14px]"
+                  />
+                </div>
+
+                <label className="sm:col-span-2 lg:col-span-3 flex items-center gap-2.5 text-[13px] font-medium text-[#17251C]">
+                  <input
+                    type="checkbox"
+                    checked={rcVerified}
+                    onChange={(e) => setRcVerified(e.target.checked)}
+                    className="rounded border-[#E5EAE5] text-[#075C35] focus:ring-[#16834B]"
+                  />
+                  <span>RC Book, Insurance &amp; Safety Inspection Valid for Rental</span>
+                </label>
+
+                <div className="sm:col-span-2 lg:col-span-3 pt-2">
                   <button
                     type="submit"
                     className="w-full py-3 rounded-full bg-[#075C35] text-white font-label text-[14px] font-semibold hover:bg-[#16834B] transition-colors"

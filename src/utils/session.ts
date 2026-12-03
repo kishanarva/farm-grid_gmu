@@ -86,11 +86,24 @@ export function getBookingsForFarmer(farmerName: string): FarmerBooking[] {
   }
 }
 
+export interface DailyWeatherForecast {
+  date: string;
+  dayLabel: string;
+  tempMinC: number;
+  tempMaxC: number;
+  rainProb: number;
+  windMaxKmh: number;
+  condition: string;
+  window: 'Optimal' | 'Morning Slot' | 'Urgent / Paused';
+}
+
 export interface WeatherTelemetry {
   cityLabel: string;
   tempC: number;
+  apparentTempC?: number;
   condition: string;
   rainProb: number;
+  currentRainProb?: number;
   humidity: number;
   windKmh: number;
   status: 'OPTIMAL' | 'MODERATE' | 'HIGH RISK';
@@ -98,6 +111,8 @@ export interface WeatherTelemetry {
   decision: string;
   rainWindow: string;
   weatherBonus: number;
+  fetchedAt?: string;
+  dailyForecast?: DailyWeatherForecast[];
 }
 
 const WEATHER_KEY = 'farmgrid_synced_weather';
@@ -264,6 +279,9 @@ export function setSyncedWeather(weather: WeatherTelemetry): void {
   try {
     localStorage.setItem(WEATHER_KEY, JSON.stringify(weather));
     void supabase.from('app_state').upsert({ key: 'syncedWeather', value: weather });
+    if (typeof window !== 'undefined') {
+      window.dispatchEvent(new CustomEvent('farmgrid:data-updated'));
+    }
   } catch {
     // ignore storage errors
   }

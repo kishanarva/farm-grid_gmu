@@ -14,6 +14,7 @@ import {
   hydrateAuthenticatedUserProfile,
   RoleProfile,
 } from '../utils/session';
+import { ensureFreshLiveWeather } from '../utils/weather';
 
 const FARMER_PROFILES = {
   ramesh: {
@@ -50,7 +51,7 @@ export const FarmerDashboardPage: React.FC = () => {
   const [loggedInName, setLoggedInName] = useState<string>(() => getLoggedInFarmer());
   const [farmerProfile, setFarmerProfile] = useState<RoleProfile>(() => getRoleProfile('farmer'));
   const [editProfileOpen, setEditProfileOpen] = useState(false);
-  const [weather] = useState(() => getSyncedWeather());
+  const [weather, setWeather] = useState(() => getSyncedWeather());
   const [latestRequest] = useState(() => getLatestRequestXAI());
   const [nearbyEquipment, setNearbyEquipment] = useState(() => getSharedEquipment().slice(0, 9));
   const [, setRefreshTick] = useState(0);
@@ -59,9 +60,11 @@ export const FarmerDashboardPage: React.FC = () => {
 
   useEffect(() => {
     void hydrateAuthenticatedUserProfile('farmer');
+    void ensureFreshLiveWeather().then((fresh) => setWeather(fresh));
     const handleSync = () => {
       setLoggedInName(getLoggedInFarmer());
       setFarmerProfile(getRoleProfile('farmer'));
+      setWeather(getSyncedWeather());
       setNearbyEquipment(getSharedEquipment().slice(0, 9));
       setRefreshTick((n) => n + 1);
     };

@@ -1,4 +1,4 @@
-import React, { useMemo, useState } from 'react';
+import React, { useEffect, useMemo, useState } from 'react';
 import { Link } from 'react-router-dom';
 import { DashboardLayout } from '../components/DashboardLayout';
 import { EQUIPMENT_LIST, PRIORITY_QUEUE } from '../data/mockData';
@@ -14,74 +14,7 @@ import {
   setSyncedWeather,
   WeatherTelemetry,
 } from '../utils/session';
-
-const PRESET_WEATHER: Record<string, WeatherTelemetry> = {
-  jaipur: {
-    cityLabel: 'JAIPUR, RAJASTHAN',
-    tempC: 24,
-    condition: 'Clear',
-    rainProb: 0,
-    humidity: 34,
-    windKmh: 3.3,
-    status: 'OPTIMAL',
-    criticality: 'MANAGEABLE',
-    decision: 'Weather conditions analysed. Clear dry window ideal for field operations.',
-    rainWindow: 'N/A',
-    weatherBonus: 0,
-  },
-  mandya: {
-    cityLabel: 'MANDYA, KARNATAKA',
-    tempC: 28,
-    condition: 'Partly Cloudy',
-    rainProb: 82,
-    humidity: 77,
-    windKmh: 12.4,
-    status: 'HIGH RISK',
-    criticality: 'CRITICAL',
-    decision: 'Heavy rainfall expected within 48 hours. Immediate harvest dispatch advised.',
-    rainWindow: 'Within 48h (82% prob)',
-    weatherBonus: 28,
-  },
-  bengaluru: {
-    cityLabel: 'BENGALURU, KARNATAKA',
-    tempC: 26,
-    condition: 'Light Showers',
-    rainProb: 64,
-    humidity: 71,
-    windKmh: 14.0,
-    status: 'MODERATE',
-    criticality: 'MANAGEABLE',
-    decision: 'Scattered evening showers predicted. Morning dispatch window recommended.',
-    rainWindow: 'Next 24h (64% prob)',
-    weatherBonus: 15,
-  },
-  pune: {
-    cityLabel: 'PUNE, MAHARASHTRA',
-    tempC: 29,
-    condition: 'Sunny',
-    rainProb: 12,
-    humidity: 42,
-    windKmh: 8.2,
-    status: 'OPTIMAL',
-    criticality: 'MANAGEABLE',
-    decision: 'Dry conditions with steady breeze. Standard scheduling applies.',
-    rainWindow: 'N/A',
-    weatherBonus: 0,
-  },
-  ludhiana: {
-    cityLabel: 'LUDHIANA, PUNJAB',
-    tempC: 31,
-    condition: 'Clear',
-    rainProb: 5,
-    humidity: 38,
-    windKmh: 6.5,
-    status: 'OPTIMAL',
-    criticality: 'MANAGEABLE',
-    decision: 'Clear sky and low humidity. Optimal window for combine harvesting.',
-    rainWindow: 'N/A',
-    weatherBonus: 0,
-  },
-};
+import { ensureFreshLiveWeather, fetchExactLiveWeather } from '../utils/weather';
 
 const RESOURCE_TYPES = [
   { id: 'Tractor', icon: 'agriculture', label: 'Tractor' },
@@ -157,6 +90,13 @@ export const RequestResourcePage: React.FC = () => {
   );
   const [submitted, setSubmitted] = useState(false);
 
+  useEffect(() => {
+    void ensureFreshLiveWeather(locationInput).then((fresh) => {
+      setWeather(fresh);
+    });
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, []);
+
   const endTime = useMemo(
     () => computeEndTime(startTime, durationHours),
     [startTime, durationHours]
@@ -222,74 +162,14 @@ export const RequestResourcePage: React.FC = () => {
   }, [resourceType, totalPriorityScore]);
 
   const handleSyncWeather = async () => {
-    const key = locationInput.trim().toLowerCase();
-    if (!key) return;
+    const query = locationInput.trim();
+    if (!query) return;
     setSyncing(true);
-
-    if (PRESET_WEATHER[key]) {
-      setWeather(PRESET_WEATHER[key]);
-      setSyncedWeather(PRESET_WEATHER[key]);
-      setSyncing(false);
-      return;
-    }
-
     try {
-      const geoRes = await fetch(
-        `https://geocoding-api.open-meteo.com/v1/search?name=${encodeURIComponent(
-          locationInput.trim()
-        )}&count=1&language=en&format=json`
-      );
-      const geoData = await geoRes.json();
-      const place = geoData?.results?.[0];
-      if (!place) throw new Error('City not found');
-
-      const wxRes = await fetch(
-        `https://api.open-meteo.com/v1/forecast?latitude=${place.latitude}&longitude=${place.longitude}&current=temperature_2m,relative_humidity_2m,wind_speed_10m,precipitation_probability&hourly=precipitation_probability&forecast_days=2`
-      );
-      const wxData = await wxRes.json();
-      const tempC = Math.round(wxData?.current?.temperature_2m ?? 26);
-      const humidity = Math.round(wxData?.current?.relative_humidity_2m ?? 55);
-      const windKmh = Number((wxData?.current?.wind_speed_10m ?? 5.0).toFixed(1));
-      const hourlyProbs: number[] = wxData?.hourly?.precipitation_probability ?? [0];
-      const maxRain = Math.max(...hourlyProbs.slice(0, 48), 0);
-
-      const isHigh = maxRain >= 65;
-      const isMod = maxRain >= 30 && maxRain < 65;
-      const nextWeather: WeatherTelemetry = {
-        cityLabel: `${place.name}${place.admin1 ? ', ' + place.admin1 : ''}`.toUpperCase(),
-        tempC,
-        condition: isHigh ? 'Rain Expected' : isMod ? 'Partly Cloudy' : 'Clear',
-        rainProb: maxRain,
-        humidity,
-        windKmh,
-        status: isHigh ? 'HIGH RISK' : isMod ? 'MODERATE' : 'OPTIMAL',
-        criticality: isHigh ? 'CRITICAL' : 'MANAGEABLE',
-        decision: isHigh
-          ? `High precipitation (${maxRain}%) forecast within 48h. Priority dispatch recommended.`
-          : isMod
-          ? `Moderate rain chance (${maxRain}%). Morning slot advised.`
-          : 'Weather conditions analysed. Clear window for field operations.',
-        rainWindow: maxRain >= 30 ? `Within 48h (${maxRain}% prob)` : 'N/A',
-        weatherBonus: isHigh ? 25 : isMod ? 12 : 0,
-      };
+      const nextWeather = await fetchExactLiveWeather(query);
       setWeather(nextWeather);
-      setSyncedWeather(nextWeather);
     } catch {
-      const fallbackWeather: WeatherTelemetry = {
-        cityLabel: locationInput.trim().toUpperCase(),
-        tempC: 27,
-        condition: 'Partly Cloudy',
-        rainProb: 20,
-        humidity: 48,
-        windKmh: 7.5,
-        status: 'OPTIMAL',
-        criticality: 'MANAGEABLE',
-        decision: `Weather conditions analysed for ${locationInput.trim()}.`,
-        rainWindow: 'N/A',
-        weatherBonus: 0,
-      };
-      setWeather(fallbackWeather);
-      setSyncedWeather(fallbackWeather);
+      // Keep previous live reading if network/geocoding fails
     } finally {
       setSyncing(false);
     }

@@ -2,32 +2,85 @@ import React, { useEffect, useState } from 'react';
 import { Link } from 'react-router-dom';
 import { DashboardLayout } from '../components/DashboardLayout';
 import { getSyncedWeather } from '../utils/session';
+import { ensureFreshLiveWeather, fetchExactLiveWeather } from '../utils/weather';
 
 export const WeatherAnalysisPage: React.FC = () => {
   const [weather, setWeather] = useState(() => getSyncedWeather());
+  const [cityQuery, setCityQuery] = useState(() => getSyncedWeather().cityLabel.split(',')[0]);
+  const [syncing, setSyncing] = useState(false);
+  const [syncError, setSyncError] = useState('');
 
   useEffect(() => {
-    const handleSync = () => setWeather(getSyncedWeather());
+    void ensureFreshLiveWeather().then((fresh) => {
+      setWeather(fresh);
+    });
+    const handleSync = () => {
+      const latest = getSyncedWeather();
+      setWeather(latest);
+    };
     window.addEventListener('farmgrid:data-updated', handleSync);
     return () => window.removeEventListener('farmgrid:data-updated', handleSync);
   }, []);
+
+  const handleCitySync = async (e: React.FormEvent) => {
+    e.preventDefault();
+    if (!cityQuery.trim()) return;
+    setSyncing(true);
+    setSyncError('');
+    try {
+      const fresh = await fetchExactLiveWeather(cityQuery.trim());
+      setWeather(fresh);
+    } catch (err) {
+      setSyncError(err instanceof Error ? err.message : 'Unable to fetch live forecast.');
+    } finally {
+      setSyncing(false);
+    }
+  };
+
+  const forecastDays = weather.dailyForecast || [];
 
   return (
     <DashboardLayout
       title="Weather Analysis"
       headerRight={
         <span className="px-4 py-2 rounded-full bg-success-container text-on-success-container font-label text-label-md">
-          Synced: {weather.cityLabel}
+          Live: {weather.cityLabel}
         </span>
       }
     >
+      <section className="rounded-xl bg-light-surface-container-lowest border border-light-outline-variant/60 p-4 flex flex-wrap items-center justify-between gap-3">
+        <div className="text-body-md text-light-on-surface-variant">
+          Real-time Open-Meteo telemetry{weather.fetchedAt ? ` · Updated ${new Date(weather.fetchedAt).toLocaleTimeString([], { hour: '2-digit', minute: '2-digit' })}` : ''}
+        </div>
+        <form onSubmit={handleCitySync} className="flex items-center gap-2">
+          <input
+            type="text"
+            value={cityQuery}
+            onChange={(e) => setCityQuery(e.target.value)}
+            placeholder="Enter city or district..."
+            className="rounded-full border border-light-outline-variant bg-light-surface-container-low px-4 py-1.5 text-body-md focus:outline-none focus:border-light-primary"
+          />
+          <button
+            type="submit"
+            disabled={syncing}
+            className="px-4 py-1.5 rounded-full bg-light-primary text-light-on-primary font-label text-label-md hover:bg-light-primary-container disabled:opacity-60"
+          >
+            {syncing ? 'Syncing...' : 'Sync Live'}
+          </button>
+        </form>
+        {syncError && <span className="w-full text-label-sm text-light-error">{syncError}</span>}
+      </section>
+
       <section className="grid grid-cols-2 md:grid-cols-4 gap-4">
         <div className="rounded-xl bg-light-surface-container-lowest border border-light-outline-variant/60 p-5">
           <div className="text-label-sm text-light-on-surface-variant">Temperature</div>
           <div className="font-headline text-headline-lg text-light-on-surface tabular-nums mt-1">
             {weather.tempC}°C
           </div>
-          <div className="text-body-md text-light-on-surface-variant">{weather.condition}</div>
+          <div className="text-body-md text-light-on-surface-variant">
+            {weather.condition}
+            {typeof weather.apparentTempC === 'number' ? ` · Feels ${weather.apparentTempC}°C` : ''}
+          </div>
         </div>
         <div className="rounded-xl bg-light-surface-container-lowest border border-light-outline-variant/60 p-5">
           <div className="text-label-sm text-light-on-surface-variant">48h Rain Probability</div>
@@ -38,7 +91,10 @@ export const WeatherAnalysisPage: React.FC = () => {
           >
             {weather.rainProb}%
           </div>
-          <div className="text-body-md text-light-on-surface-variant">{weather.status}</div>
+          <div className="text-body-md text-light-on-surface-variant">
+            {weather.status}
+            {typeof weather.currentRainProb === 'number' ? ` · Now ${weather.currentRainProb}%` : ''}
+          </div>
         </div>
         <div className="rounded-xl bg-light-surface-container-lowest border border-light-outline-variant/60 p-5">
           <div className="text-label-sm text-light-on-surface-variant">Humidity</div>
@@ -74,51 +130,45 @@ export const WeatherAnalysisPage: React.FC = () => {
           to="/request-resource"
           className="px-5 py-2.5 rounded-full bg-light-primary text-light-on-primary font-label text-label-md hover:bg-light-primary-container"
         >
-          Change Location / Sync
+          Apply in Request Resource
         </Link>
       </section>
 
       <section className="rounded-xl bg-light-surface-container-lowest border border-light-outline-variant/60 p-6 flex flex-col gap-4">
         <h2 className="font-title text-title-lg text-light-on-surface">
-          5-Day Field Window Forecast — {weather.cityLabel}
+          5-Day Live Field Forecast — {weather.cityLabel}
         </h2>
         <div className="grid grid-cols-1 sm:grid-cols-5 gap-3">
-          {[
-            {
-              day: 'Today',
-              cond: weather.condition,
-              rain: `${weather.rainProb}%`,
-              window: weather.rainProb >= 60 ? 'Urgent' : 'Optimal',
-            },
-            {
-              day: 'Tomorrow',
-              cond: weather.rainProb >= 50 ? 'Cloudy' : 'Clear',
-              rain: `${Math.min(95, weather.rainProb + 5)}%`,
-              window: weather.rainProb >= 50 ? 'Urgent' : 'Open',
-            },
-            {
-              day: 'Day 3',
-              cond: weather.rainProb >= 60 ? 'Heavy Rain' : 'Sunny',
-              rain: `${weather.rainProb}%`,
-              window: weather.rainProb >= 60 ? 'Paused' : 'Open',
-            },
-            { day: 'Day 4', cond: 'Partly Cloudy', rain: '15%', window: 'Open' },
-            { day: 'Day 5', cond: 'Sunny', rain: '5%', window: 'Optimal' },
-          ].map((d) => (
-            <div
-              key={d.day}
-              className="p-4 rounded-xl bg-light-surface-container-low flex flex-col gap-1.5"
-            >
-              <div className="font-title text-title-md text-light-primary">{d.day}</div>
-              <div className="text-body-md text-light-on-surface">{d.cond}</div>
-              <div className="text-label-sm text-light-on-surface-variant tabular-nums">
-                Rain: {d.rain}
-              </div>
-              <span className="mt-1 w-fit px-2.5 py-0.5 rounded-full bg-success-container text-on-success-container text-label-sm font-label">
-                {d.window}
-              </span>
+          {forecastDays.length === 0 ? (
+            <div className="col-span-5 p-4 text-body-md text-light-on-surface-variant">
+              Fetching live 5-day forecast from Open-Meteo...
             </div>
-          ))}
+          ) : (
+            forecastDays.map((d) => (
+              <div
+                key={d.date}
+                className="p-4 rounded-xl bg-light-surface-container-low flex flex-col gap-1.5"
+              >
+                <div className="font-title text-title-md text-light-primary">{d.dayLabel}</div>
+                <div className="text-label-sm text-light-on-surface-variant tabular-nums">
+                  {d.tempMinC}° – {d.tempMaxC}°C
+                </div>
+                <div className="text-body-md text-light-on-surface">{d.condition}</div>
+                <div className="text-label-sm text-light-on-surface-variant tabular-nums">
+                  Rain: {d.rainProb}% · Wind: {d.windMaxKmh} km/h
+                </div>
+                <span
+                  className={`mt-1 w-fit px-2.5 py-0.5 rounded-full text-label-sm font-label ${
+                    d.rainProb >= 60
+                      ? 'bg-warning-container text-on-warning-container'
+                      : 'bg-success-container text-on-success-container'
+                  }`}
+                >
+                  {d.window}
+                </span>
+              </div>
+            ))
+          )}
         </div>
       </section>
     </DashboardLayout>

@@ -14,9 +14,9 @@ import {
   saveRequestDraft,
   setEquipmentStatus,
   setLoggedInFarmer,
-  setSyncedWeather,
   WeatherTelemetry,
 } from '../utils/session';
+import { ensureFreshLiveWeather, fetchExactLiveWeather } from '../utils/weather';
 
 export interface VoiceTurn {
   role: 'user' | 'assistant';
@@ -104,74 +104,6 @@ const LANG_TO_SPEECH_CODE: Record<string, string> = {
   ur: 'ur-IN',
 };
 
-const PRESET_WEATHER: Record<string, WeatherTelemetry> = {
-  jaipur: {
-    cityLabel: 'JAIPUR, RAJASTHAN',
-    tempC: 24,
-    condition: 'Clear',
-    rainProb: 0,
-    humidity: 34,
-    windKmh: 3.3,
-    status: 'OPTIMAL',
-    criticality: 'MANAGEABLE',
-    decision: 'Weather conditions analysed. Clear dry window ideal for field operations.',
-    rainWindow: 'N/A',
-    weatherBonus: 0,
-  },
-  mandya: {
-    cityLabel: 'MANDYA, KARNATAKA',
-    tempC: 28,
-    condition: 'Partly Cloudy',
-    rainProb: 82,
-    humidity: 77,
-    windKmh: 12.4,
-    status: 'HIGH RISK',
-    criticality: 'CRITICAL',
-    decision: 'Heavy rainfall expected within 48 hours. Immediate harvest dispatch advised.',
-    rainWindow: 'Within 48h (82% prob)',
-    weatherBonus: 28,
-  },
-  bengaluru: {
-    cityLabel: 'BENGALURU, KARNATAKA',
-    tempC: 26,
-    condition: 'Light Showers',
-    rainProb: 64,
-    humidity: 71,
-    windKmh: 14.0,
-    status: 'MODERATE',
-    criticality: 'MANAGEABLE',
-    decision: 'Scattered evening showers predicted. Morning dispatch window recommended.',
-    rainWindow: 'Next 24h (64% prob)',
-    weatherBonus: 15,
-  },
-  pune: {
-    cityLabel: 'PUNE, MAHARASHTRA',
-    tempC: 29,
-    condition: 'Sunny',
-    rainProb: 12,
-    humidity: 42,
-    windKmh: 8.2,
-    status: 'OPTIMAL',
-    criticality: 'MANAGEABLE',
-    decision: 'Dry conditions with steady breeze. Standard scheduling applies.',
-    rainWindow: 'N/A',
-    weatherBonus: 0,
-  },
-  ludhiana: {
-    cityLabel: 'LUDHIANA, PUNJAB',
-    tempC: 31,
-    condition: 'Clear',
-    rainProb: 5,
-    humidity: 38,
-    windKmh: 6.5,
-    status: 'OPTIMAL',
-    criticality: 'MANAGEABLE',
-    decision: 'Clear sky and low humidity. Optimal window for combine harvesting.',
-    rainWindow: 'N/A',
-    weatherBonus: 0,
-  },
-};
-
 function detectSpeechLangFromText(text: string, fallbackCode: string, uiLang: string): string {
   if (/[\u0C80-\u0CFF]/.test(text)) return 'kn-IN';
   if (/[\u0B80-\u0BFF]/.test(text)) return 'ta-IN';
@@ -243,15 +175,12 @@ function parseSseFrame(
 }
 
 function resolveWeatherForLocation(locationStr: string): WeatherTelemetry {
-  const clean = locationStr.trim().toLowerCase();
-  for (const [key, preset] of Object.entries(PRESET_WEATHER)) {
-    if (clean.includes(key)) return preset;
-  }
   const current = getSyncedWeather();
+  const clean = locationStr.trim();
   if (!clean) return current;
   return {
     ...current,
-    cityLabel: locationStr.trim().toUpperCase(),
+    cityLabel: clean.toUpperCase(),
   };
 }
 
@@ -304,7 +233,7 @@ function executeVoiceBooking(replyText: string): string | null {
       const cropReadiness = payload.cropReadiness?.trim() || 'Optimal (19% moisture)';
 
       const weather = resolveWeatherForLocation(locationInput);
-      setSyncedWeather(weather);
+      void fetchExactLiveWeather(locationInput).catch(() => {});
       setLoggedInFarmer(cleanFarmer);
 
       saveRequestDraft({
@@ -652,58 +581,12 @@ async function fetchLiveWeatherForVoice(
   cityHint: string,
   currentWeather: WeatherTelemetry
 ): Promise<WeatherTelemetry> {
-  const queryCity = (cityHint || currentWeather.cityLabel.split(',')[0] || 'Mandya').trim();
-  const key = queryCity.toLowerCase();
-  if (PRESET_WEATHER[key] && !cityHint) {
-    return currentWeather;
+  if (!cityHint) {
+    return ensureFreshLiveWeather();
   }
-
   try {
-    const geoRes = await fetch(
-      `https://geocoding-api.open-meteo.com/v1/search?name=${encodeURIComponent(
-        queryCity
-      )}&count=1&language=en&format=json`
-    );
-    const geoData = await geoRes.json();
-    const place = geoData?.results?.[0];
-    if (!place) throw new Error('City not found');
-
-    const wxRes = await fetch(
-      `https://api.open-meteo.com/v1/forecast?latitude=${place.latitude}&longitude=${place.longitude}&current=temperature_2m,relative_humidity_2m,wind_speed_10m,precipitation_probability&hourly=precipitation_probability&forecast_days=2`
-    );
-    const wxData = await wxRes.json();
-    const tempC = Math.round(wxData?.current?.temperature_2m ?? currentWeather.tempC);
-    const humidity = Math.round(wxData?.current?.relative_humidity_2m ?? currentWeather.humidity);
-    const windKmh = Number((wxData?.current?.wind_speed_10m ?? currentWeather.windKmh).toFixed(1));
-    const hourlyProbs: number[] = wxData?.hourly?.precipitation_probability ?? [0];
-    const maxRain = Math.max(...hourlyProbs.slice(0, 48), 0);
-    const isHigh = maxRain >= 65;
-    const isMod = maxRain >= 30 && maxRain < 65;
-
-    const updated: WeatherTelemetry = {
-      cityLabel: `${place.name}${place.admin1 ? ', ' + place.admin1 : ''}`.toUpperCase(),
-      tempC,
-      condition: isHigh ? 'Rain Expected' : isMod ? 'Partly Cloudy' : 'Clear',
-      rainProb: maxRain,
-      humidity,
-      windKmh,
-      status: isHigh ? 'HIGH RISK' : isMod ? 'MODERATE' : 'OPTIMAL',
-      criticality: isHigh ? 'CRITICAL' : 'MANAGEABLE',
-      decision: isHigh
-        ? `High precipitation (${maxRain}%) forecast within 48h. Priority harvest dispatch recommended.`
-        : isMod
-        ? `Moderate rain chance (${maxRain}%). Morning slot advised.`
-        : 'Weather conditions analysed. Clear dry window ideal for field operations.',
-      rainWindow: maxRain >= 30 ? `Within 48h (${maxRain}% prob)` : 'N/A',
-      weatherBonus: isHigh ? 25 : isMod ? 12 : 0,
-    };
-    setSyncedWeather(updated);
-    return updated;
+    return await fetchExactLiveWeather(cityHint);
   } catch {
-    if (PRESET_WEATHER[key]) {
-      setSyncedWeather(PRESET_WEATHER[key]);
-      return PRESET_WEATHER[key];
-    }
     return currentWeather;
   }
 }

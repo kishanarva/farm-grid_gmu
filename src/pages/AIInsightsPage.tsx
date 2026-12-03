@@ -1,12 +1,20 @@
-import React, { useState } from 'react';
+import React, { useEffect, useState } from 'react';
 import { Link } from 'react-router-dom';
 import { DashboardLayout } from '../components/DashboardLayout';
 import { EQUIPMENT_LIST } from '../data/mockData';
 import { getLatestRequestXAI, getSyncedWeather } from '../utils/session';
+import { ensureFreshLiveWeather } from '../utils/weather';
 
 export const AIInsightsPage: React.FC = () => {
-  const [weather] = useState(() => getSyncedWeather());
+  const [weather, setWeather] = useState(() => getSyncedWeather());
   const [latestRequest] = useState(() => getLatestRequestXAI());
+
+  useEffect(() => {
+    void ensureFreshLiveWeather().then((fresh) => setWeather(fresh));
+    const handleSync = () => setWeather(getSyncedWeather());
+    window.addEventListener('farmgrid:data-updated', handleSync);
+    return () => window.removeEventListener('farmgrid:data-updated', handleSync);
+  }, []);
 
   const chosenEquipment = latestRequest?.machinery || 'Tractor';
   const keyword = chosenEquipment.toLowerCase().split(' ')[0];
@@ -17,38 +25,22 @@ export const AIInsightsPage: React.FC = () => {
         eq.name.toLowerCase().includes(keyword))
   ).length;
 
-  const forecastDays = [
-    {
-      day: 'Today',
-      weather: `${weather.tempC}°C · ${weather.condition}`,
-      demand: weather.rainProb >= 60 ? 'Critical' : 'High',
-      pct: weather.rainProb >= 60 ? 95 : 80,
-    },
-    {
-      day: 'Tomorrow',
-      weather: `${Math.max(18, weather.tempC - 1)}°C · ${weather.rainProb >= 50 ? 'Light Rain' : weather.condition}`,
-      demand: weather.rainProb >= 50 ? 'Critical' : 'High',
-      pct: weather.rainProb >= 50 ? 92 : 76,
-    },
-    {
-      day: 'Day 3',
-      weather: `${Math.max(17, weather.tempC - 2)}°C · ${weather.rainProb >= 60 ? 'Heavy Rain' : 'Partly Cloudy'}`,
-      demand: weather.rainProb >= 60 ? 'Paused' : 'Moderate',
-      pct: weather.rainProb >= 60 ? 40 : 65,
-    },
-    {
-      day: 'Day 4',
-      weather: `${weather.tempC}°C · Clear`,
-      demand: 'Peak',
-      pct: 90,
-    },
-    {
-      day: 'Day 5',
-      weather: `${weather.tempC + 1}°C · Sunny`,
-      demand: 'High',
-      pct: 78,
-    },
-  ];
+  const forecastDays =
+    weather.dailyForecast && weather.dailyForecast.length > 0
+      ? weather.dailyForecast.map((d) => ({
+          day: d.dayLabel,
+          weather: `${d.tempMinC}°–${d.tempMaxC}°C · ${d.condition} (${d.rainProb}% rain)`,
+          demand: d.rainProb >= 60 ? 'Critical' : d.rainProb >= 30 ? 'High' : 'Optimal',
+          pct: Math.min(98, Math.max(45, d.rainProb >= 60 ? 92 : 60 + Math.round(d.rainProb * 0.5))),
+        }))
+      : [
+          {
+            day: 'Today',
+            weather: `${weather.tempC}°C · ${weather.condition}`,
+            demand: weather.rainProb >= 60 ? 'Critical' : 'Optimal',
+            pct: weather.rainProb >= 60 ? 95 : 70,
+          },
+        ];
 
   return (
     <DashboardLayout

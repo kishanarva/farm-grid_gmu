@@ -74,6 +74,7 @@ interface SidebarVoiceContextValue {
   stopListening: () => void;
   handleClose: () => void;
   sendQuery: (query: string) => Promise<void>;
+  speakText: (text: string) => void;
   cleanDisplayReply: (raw: string) => string;
   stripMarkdown: (raw: string) => string;
 }
@@ -453,36 +454,213 @@ export const SidebarVoiceProvider: React.FC<{ children: React.ReactNode }> = ({ 
   const convIdRef = useRef<string>(`voice-${Date.now()}`);
   const cancelledRef = useRef(false);
   const turnsRef = useRef<VoiceTurn[]>(turns);
+  const speakSessionRef = useRef(0);
+  const utteranceRef = useRef<SpeechSynthesisUtterance | null>(null);
+  const speakTimerRef = useRef<number | null>(null);
+  const watchdogTimerRef = useRef<number | null>(null);
+  const audioRef = useRef<HTMLAudioElement | null>(null);
+  const audioUrlRef = useRef<string | null>(null);
 
   useEffect(() => {
     turnsRef.current = turns;
   }, [turns]);
 
+  useEffect(() => {
+    if (typeof window === 'undefined' || !('speechSynthesis' in window)) return;
+    window.speechSynthesis.getVoices();
+    const handleVoices = () => window.speechSynthesis.getVoices();
+    window.speechSynthesis.addEventListener?.('voiceschanged', handleVoices);
+    return () => {
+      window.speechSynthesis.removeEventListener?.('voiceschanged', handleVoices);
+    };
+  }, []);
+
   const speechCode = LANG_TO_SPEECH_CODE[lang] || 'en-IN';
 
+  const primeSpeech = useCallback(() => {
+    if (typeof window === 'undefined' || !('speechSynthesis' in window)) return;
+    try {
+      window.speechSynthesis.getVoices();
+      if (!window.speechSynthesis.speaking) {
+        const primer = new SpeechSynthesisUtterance('');
+        primer.volume = 0;
+        primer.lang = speechCode;
+        window.speechSynthesis.speak(primer);
+      }
+    } catch {
+      // ignore primer failure
+    }
+  }, [speechCode]);
+
   const stopSpeaking = useCallback(() => {
+    speakSessionRef.current += 1;
+    if (speakTimerRef.current !== null) {
+      window.clearTimeout(speakTimerRef.current);
+      speakTimerRef.current = null;
+    }
+    if (watchdogTimerRef.current !== null) {
+      window.clearTimeout(watchdogTimerRef.current);
+      watchdogTimerRef.current = null;
+    }
+    utteranceRef.current = null;
     if (typeof window !== 'undefined' && 'speechSynthesis' in window) {
-      window.speechSynthesis.cancel();
+      try {
+        window.speechSynthesis.cancel();
+      } catch {
+        // ignore
+      }
+    }
+    if (audioRef.current) {
+      audioRef.current.pause();
+      audioRef.current.src = '';
+      audioRef.current = null;
+    }
+    if (audioUrlRef.current) {
+      URL.revokeObjectURL(audioUrlRef.current);
+      audioUrlRef.current = null;
     }
     setIsSpeaking(false);
   }, []);
 
+  const speakViaServer = useCallback(
+    async (clean: string, sessionId: number) => {
+      try {
+        const res = await fetch('/api/voice/speak', {
+          method: 'POST',
+          headers: { 'Content-Type': 'application/json' },
+          body: JSON.stringify({
+            text: clean.slice(0, 2900),
+            language: speechCode,
+          }),
+        });
+        if (!res.ok || speakSessionRef.current !== sessionId) return;
+        const blob = await res.blob();
+        if (speakSessionRef.current !== sessionId) return;
+        const url = URL.createObjectURL(blob);
+        audioUrlRef.current = url;
+        const audio = new Audio(url);
+        audioRef.current = audio;
+        audio.onplay = () => {
+          if (speakSessionRef.current === sessionId) setIsSpeaking(true);
+        };
+        audio.onended = () => {
+          if (speakSessionRef.current === sessionId) stopSpeaking();
+        };
+        audio.onerror = () => {
+          if (speakSessionRef.current === sessionId) stopSpeaking();
+        };
+        await audio.play();
+      } catch {
+        if (speakSessionRef.current === sessionId) setIsSpeaking(false);
+      }
+    },
+    [speechCode, stopSpeaking]
+  );
+
   const speakText = useCallback(
     (text: string) => {
-      if (!autoSpeak || typeof window === 'undefined' || !('speechSynthesis' in window)) return;
+      if (!autoSpeak || typeof window === 'undefined') return;
       const clean = stripMarkdown(text);
       if (!clean) return;
 
-      window.speechSynthesis.cancel();
-      const utterance = new SpeechSynthesisUtterance(clean);
-      utterance.lang = speechCode;
-      utterance.rate = 1;
-      utterance.onstart = () => setIsSpeaking(true);
-      utterance.onend = () => setIsSpeaking(false);
-      utterance.onerror = () => setIsSpeaking(false);
-      window.speechSynthesis.speak(utterance);
+      stopSpeaking();
+      const sessionId = speakSessionRef.current;
+
+      const hasNative = 'speechSynthesis' in window;
+      if (!hasNative) {
+        void speakViaServer(clean, sessionId);
+        return;
+      }
+
+      const startBrowserSpeech = () => {
+        if (speakSessionRef.current !== sessionId) return;
+
+        const voices = window.speechSynthesis.getVoices();
+        const langPrefix = speechCode.split('-')[0].toLowerCase();
+        const exactVoice =
+          voices.find((v) => v.lang.toLowerCase() === speechCode.toLowerCase()) ||
+          voices.find((v) => v.lang.toLowerCase().startsWith(langPrefix)) ||
+          voices.find((v) => v.default) ||
+          voices[0];
+
+        // Split long replies into <= 165-char chunks so Chrome never hangs mid-utterance
+        const sentences = clean.match(/[^.!?\n]+[.!?\n]*/g) || [clean];
+        const chunks: string[] = [];
+        let current = '';
+        for (const s of sentences) {
+          if ((current + ' ' + s).trim().length <= 165) {
+            current = (current + ' ' + s).trim();
+          } else {
+            if (current) chunks.push(current);
+            current = s.trim();
+          }
+        }
+        if (current) chunks.push(current);
+
+        let started = false;
+        setIsSpeaking(true);
+
+        watchdogTimerRef.current = window.setTimeout(() => {
+          if (
+            !started &&
+            speakSessionRef.current === sessionId &&
+            !window.speechSynthesis.speaking &&
+            !window.speechSynthesis.pending
+          ) {
+            void speakViaServer(clean, sessionId);
+          }
+        }, 3000);
+
+        const speakChunk = (idx: number) => {
+          if (speakSessionRef.current !== sessionId) return;
+          if (idx >= chunks.length) {
+            utteranceRef.current = null;
+            setIsSpeaking(false);
+            return;
+          }
+          const utterance = new SpeechSynthesisUtterance(chunks[idx]);
+          utterance.lang = exactVoice?.lang || speechCode;
+          if (exactVoice) utterance.voice = exactVoice;
+          utterance.rate = 1;
+          utterance.volume = 1;
+
+          utterance.onstart = () => {
+            started = true;
+            if (watchdogTimerRef.current !== null) {
+              window.clearTimeout(watchdogTimerRef.current);
+              watchdogTimerRef.current = null;
+            }
+            if (speakSessionRef.current === sessionId) setIsSpeaking(true);
+          };
+          utterance.onend = () => {
+            if (speakSessionRef.current === sessionId) {
+              speakChunk(idx + 1);
+            }
+          };
+          utterance.onerror = (ev) => {
+            if (speakSessionRef.current !== sessionId) return;
+            if (ev.error === 'interrupted' || ev.error === 'canceled') return;
+            if (!started) {
+              void speakViaServer(clean, sessionId);
+            } else {
+              setIsSpeaking(false);
+            }
+          };
+
+          utteranceRef.current = utterance;
+          window.speechSynthesis.speak(utterance);
+          if (window.speechSynthesis.paused) {
+            window.speechSynthesis.resume();
+          }
+        };
+
+        speakChunk(0);
+      };
+
+      // Chrome silently drops utterances queued synchronously after cancel()
+      speakTimerRef.current = window.setTimeout(startBrowserSpeech, 80);
     },
-    [autoSpeak, speechCode]
+    [autoSpeak, speakViaServer, speechCode, stopSpeaking]
   );
 
   const sendQuery = useCallback(
@@ -494,6 +672,7 @@ export const SidebarVoiceProvider: React.FC<{ children: React.ReactNode }> = ({ 
       setBookedBadge('');
       setInputValue('');
       stopSpeaking();
+      primeSpeech();
 
       const farmerName = getLoggedInFarmer();
       const equipmentList = getSharedEquipment().map((e) => ({
@@ -605,7 +784,7 @@ export const SidebarVoiceProvider: React.FC<{ children: React.ReactNode }> = ({ 
         setIsLoading(false);
       }
     },
-    [isLoading, navigate, speakText, stopSpeaking]
+    [isLoading, navigate, primeSpeech, speakText, stopSpeaking]
   );
 
   const stopMediaTracks = useCallback(() => {
@@ -811,6 +990,7 @@ export const SidebarVoiceProvider: React.FC<{ children: React.ReactNode }> = ({ 
   }, [stopMediaTracks, stopSpeaking]);
 
   const handleTriggerClick = useCallback(() => {
+    primeSpeech();
     if (!open) {
       setOpen(true);
       startListening();
@@ -821,7 +1001,7 @@ export const SidebarVoiceProvider: React.FC<{ children: React.ReactNode }> = ({ 
     } else {
       startListening();
     }
-  }, [isListening, open, startListening, stopListening]);
+  }, [isListening, open, primeSpeech, startListening, stopListening]);
 
   const toggleAutoSpeak = useCallback(() => {
     if (isSpeaking) stopSpeaking();
@@ -838,11 +1018,9 @@ export const SidebarVoiceProvider: React.FC<{ children: React.ReactNode }> = ({ 
       }
       stopMediaTracks();
       abortRef.current?.abort();
-      if (typeof window !== 'undefined' && 'speechSynthesis' in window) {
-        window.speechSynthesis.cancel();
-      }
+      stopSpeaking();
     };
-  }, [stopMediaTracks]);
+  }, [stopMediaTracks, stopSpeaking]);
 
   return (
     <SidebarVoiceContext.Provider
@@ -863,6 +1041,7 @@ export const SidebarVoiceProvider: React.FC<{ children: React.ReactNode }> = ({ 
         stopListening,
         handleClose,
         sendQuery,
+        speakText,
         cleanDisplayReply,
         stripMarkdown,
       }}

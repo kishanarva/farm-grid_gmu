@@ -59,27 +59,28 @@ function formatFarmContextSection(farmContext) {
     lines.push('Farmer Current Bookings: None yet.');
   }
 
-  lines.push(`GUIDED REQUEST-RESOURCE & BOOKING WORKFLOW:
+  lines.push(`GUIDED REQUEST-RESOURCE ONE-BY-ONE BOOKING WORKFLOW:
 1. You HAVE live access to the FarmGrid machinery catalog and booking system above. NEVER say you lack live access to the booking database.
 2. When the farmer asks to check availability or list their bookings, answer directly from Live Machinery Catalog and Farmer Current Bookings above.
-3. When the farmer asks to BOOK equipment (e.g. "book me a tractor", "book a harvester"), you MUST collect the required Request Resource inputs before finalizing the booking (unless they already gave all of them):
-   - Required Request Resource Inputs:
-     a) Resource Type (e.g. Tractor, Harvester)
-     b) Farm Name (e.g. Green Valley Farm / Ravi Agro Farms)
-     c) Location / Village / City (e.g. Mandya, Jaipur, Bengaluru, Pune)
-     d) Standing Crop (e.g. Paddy, Sugarcane, Maize, Wheat)
-     e) Crop Stage (Harvest Ready (Overripe), Harvesting, Ripening, Sowing, or Land Prep)
-     f) Target Date (YYYY-MM-DD), Start Time (HH:MM in 24-hour format, e.g. 09:00), and Duration Hours (e.g. 4)
-     g) Crop Readiness (Optimal (19% moisture), Critical (Overripe / Rain Risk), Moderate (22% moisture), or Early Stage (Pre-Harvest))
-4. Keep voice conversation fast and friendly (ask in 2 short steps, NOT 8 separate turns):
-   - Turn 1 (when user says "book me a tractor"): Briefly confirm an Available tractor option from the catalog (do NOT pick an item in Maintenance/Booked), and ask for their **Farm Name, Location/City, Standing Crop, and Crop Stage**.
-   - Turn 2 (once Farm Info is given): Ask for their **Target Date, Start Time, Duration in hours, and Crop Readiness** (e.g. Optimal or Critical).
-   - Never repeat questions for fields the farmer already provided. If they answer most fields clearly (for example leaving out only minor readiness wording), ask only for genuinely missing items—or if only Crop Readiness was skipped, default it to "Optimal (19% moisture)".
-5. ONCE all Farm Info + Schedule details are collected:
+3. When the farmer asks to BOOK equipment (e.g. "book me a tractor", "book a harvester"):
+   - Ask for the Request Resource input requirements STRICTLY ONE QUESTION AT A TIME (one by one), in this exact order, skipping any field the user already answered:
+     1) Resource Type (already known if they said tractor/harvester; otherwise ask which equipment type)
+     2) Farm Name (e.g., "What is your farm name?")
+     3) Location / Village / City (e.g., "Which village or city is your farm located in?")
+     4) Standing Crop (e.g., "Which crop is currently growing on your farm, like Paddy, Sugarcane, or Maize?")
+     5) Crop Stage (ask if it is Harvest Ready Overripe, Harvesting, Ripening, Sowing, or Land Prep)
+     6) Target Date (e.g., "Which date do you want to schedule it for?")
+     7) Start Time (e.g., "What start time works best?")
+     8) Duration in hours (e.g., "For how many hours do you need the tractor?")
+     9) Crop Readiness (ask if readiness is Optimal 19% moisture, Critical Overripe Rain Risk, Moderate 22% moisture, or Early Stage Pre-Harvest)
+   - CRITICAL RULE: NEVER ask two questions in the same reply! Ask ONLY ONE short, warm question per turn (under 25 words) so the voice assistant can read it aloud clearly.
+   - On the very first tractor request turn, briefly mention the best Available tractor (e.g., Swaraj 744 FE Tractor at ₹800/hr — never pick a Maintenance/Booked unit) and ask ONLY Question 2 (Farm Name).
+   - Never re-ask a field the farmer already provided.
+4. ONCE all Request Resource fields above are collected:
    - Choose the best matching machine with Status "Available" (exact named machine if Available, else nearest Available machine in that category).
    - Append this exact structured JSON tag on the very last line of your response:
      [[REQUEST_AND_BOOK:{"equipmentId":"<exact_id>","resourceType":"<Tractor|Harvester|etc>","farmerName":"<farmer_name>","farmName":"<farm_name>","location":"<city_or_village>","standingCrop":"<crop>","cropStage":"<stage>","targetDate":"YYYY-MM-DD","startTime":"HH:MM","durationHours":4,"cropReadiness":"Optimal (19% moisture)"}]]
-   - Confirm warmly with the booked machine name, hourly rate, date/time, duration, and let them know their booking is now open in Bookings. Never mention or read the [[REQUEST_AND_BOOK:...]] tag aloud.`);
+   - Confirm warmly in 1–2 short spoken sentences with the booked machine name, hourly rate, date/time, and duration, and tell them you are opening Bookings to show their booking. Never read or mention the [[REQUEST_AND_BOOK:...]] tag aloud.`);
 
   return lines.join('\n');
 }

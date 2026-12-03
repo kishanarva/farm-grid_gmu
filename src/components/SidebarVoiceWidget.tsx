@@ -23,6 +23,7 @@ export const SidebarVoiceWidget: React.FC = () => {
     stopListening,
     handleClose,
     sendQuery,
+    speakText,
     cleanDisplayReply,
     stripMarkdown,
   } = useSidebarVoice();
@@ -122,8 +123,21 @@ export const SidebarVoiceWidget: React.FC = () => {
             </div>
           )}
           {latestAi && (
-            <div className="text-[#526058]">
-              {latestAi.content ? stripMarkdown(cleanDisplayReply(latestAi.content)) : 'Thinking...'}
+            <div className="flex items-start justify-between gap-2 text-[#526058]">
+              <span>
+                {latestAi.content ? stripMarkdown(cleanDisplayReply(latestAi.content)) : 'Thinking...'}
+              </span>
+              {latestAi.content && (
+                <button
+                  type="button"
+                  onClick={() => speakText(latestAi.content)}
+                  aria-label="Read reply aloud"
+                  title="Read reply aloud"
+                  className="w-6 h-6 rounded-md bg-[#E9F5EA] text-[#075C35] hover:bg-[#D7ECD9] flex items-center justify-center shrink-0"
+                >
+                  <span className="material-symbols-outlined text-[14px]">volume_up</span>
+                </button>
+              )}
             </div>
           )}
           {bookedBadge && (

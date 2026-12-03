@@ -6,6 +6,7 @@ import {
   addFarmerBooking,
   getLoggedInFarmer,
   getSyncedWeather,
+  saveLatestRequestXAI,
   setLoggedInFarmer,
   setSyncedWeather,
   WeatherTelemetry,
@@ -283,6 +284,73 @@ export const RequestResourcePage: React.FC = () => {
       image: EQUIPMENT_LIST[0].image,
       dateLabel: `${targetDate} · ${startTime}`,
       status: dispatchAnalysis.probability >= 80 ? 'Confirmed' : 'Pending',
+    });
+    saveLatestRequestXAI({
+      id: 'latest-request',
+      rank: dispatchAnalysis.projectedRank,
+      farmer: cleanName,
+      village: weather.cityLabel,
+      machinery: resourceType,
+      cropStage: `${standingCrop} · ${cropStage}`,
+      areaAcres: durationHours,
+      weatherRisk: `${weather.status} (${weather.rainProb}% Rain)`,
+      weatherSeverity:
+        weather.status === 'HIGH RISK'
+          ? 'high'
+          : weather.status === 'MODERATE'
+          ? 'moderate'
+          : 'low',
+      urgency:
+        totalPriorityScore >= 85
+          ? 'Critical'
+          : totalPriorityScore >= 70
+          ? 'High'
+          : 'Medium',
+      score: totalPriorityScore,
+      reasonShort: `${standingCrop} at ${cropStage} in ${weather.cityLabel}; ${dispatchAnalysis.probability}% dispatch chance.`,
+      status: dispatchAnalysis.probability >= 80 ? 'Dispatching' : 'Queued',
+      aiSummary: `You got ${totalPriorityScore} out of 100 points (Rank #${dispatchAnalysis.projectedRank} of ${dispatchAnalysis.totalInQueue}) for ${resourceType}. In ${weather.cityLabel}, the rain chance is ${weather.rainProb}%. Your ${standingCrop} crop is at the "${cropStage}" stage (${cropReadiness}), which gives you a ${dispatchAnalysis.probability}% chance of getting the machine on ${targetDate} at ${startTime}.`,
+      factors: {
+        weather: {
+          pct: Math.round((weather.weatherBonus / Math.max(1, totalPriorityScore)) * 100),
+          pts: weather.weatherBonus,
+          note:
+            weather.rainProb >= 50
+              ? `Rain chance is ${weather.rainProb}% in ${weather.cityLabel}, so we moved you up to save your crop from rain.`
+              : `Weather in ${weather.cityLabel} is ${weather.condition} (${weather.rainProb}% rain), so there is no rain emergency right now.`,
+        },
+        crop: {
+          pct: Math.round((stageBonus / Math.max(1, totalPriorityScore)) * 100),
+          pts: stageBonus,
+          note: `Your ${standingCrop} crop is at "${cropStage}" stage, so it needs timely machine work.`,
+        },
+        area: {
+          pct: Math.round(((40 + readinessBonus) / Math.max(1, totalPriorityScore)) * 100),
+          pts: 40 + readinessBonus,
+          note: `Base farm request score (40 pts) plus your crop condition "${cropReadiness}" (+${readinessBonus} pts).`,
+        },
+        wait: {
+          pct: Math.round((urgencyBonus / Math.max(1, totalPriorityScore)) * 100),
+          pts: urgencyBonus,
+          note: `Extra urgency points based on weather & crop timing for ${durationHours} hours on ${targetDate}.`,
+        },
+      },
+      increasingFactors: [
+        { label: `Crop stage: ${cropStage}`, pts: `+${stageBonus} pts` },
+        { label: `Crop condition: ${cropReadiness}`, pts: `+${readinessBonus} pts` },
+        ...(weather.weatherBonus > 0
+          ? [{ label: `Rain protection in ${weather.cityLabel}`, pts: `+${weather.weatherBonus} pts` }]
+          : []),
+        { label: `${dispatchAnalysis.availableUnits} matching ${resourceType} units nearby`, pts: `${dispatchAnalysis.probability}% chance` },
+      ],
+      decreasingFactors: [
+        ...(weather.weatherBonus === 0
+          ? [{ label: `Clear weather in ${weather.cityLabel} (farmers facing rain go first)`, pts: '+0 rain pts' }]
+          : []),
+        ...(dispatchAnalysis.projectedRank > 1
+          ? [{ label: `${dispatchAnalysis.projectedRank - 1} higher-urgency requests ahead in queue`, pts: `Rank #${dispatchAnalysis.projectedRank}` }]
+          : []),
+      ],
     });
     setSubmitted(true);
   };

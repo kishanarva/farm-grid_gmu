@@ -1,3 +1,5 @@
+import { PriorityQueueItem } from '../data/mockData';
+
 export interface FarmerBooking {
   id: string;
   farmerName: string;
@@ -85,6 +87,24 @@ export interface WeatherTelemetry {
 }
 
 const WEATHER_KEY = 'farmgrid_synced_weather';
+const LATEST_REQUEST_XAI_KEY = 'farmgrid_latest_request_xai';
+
+export function saveLatestRequestXAI(item: PriorityQueueItem): void {
+  try {
+    localStorage.setItem(LATEST_REQUEST_XAI_KEY, JSON.stringify(item));
+  } catch {
+    // ignore storage errors
+  }
+}
+
+export function getLatestRequestXAI(): PriorityQueueItem | null {
+  try {
+    const raw = localStorage.getItem(LATEST_REQUEST_XAI_KEY);
+    return raw ? JSON.parse(raw) : null;
+  } catch {
+    return null;
+  }
+}
 
 export const DEFAULT_WEATHER: WeatherTelemetry = {
   cityLabel: 'JAIPUR, RAJASTHAN',

@@ -2,6 +2,7 @@ import React, { useMemo, useState } from 'react';
 import { Link } from 'react-router-dom';
 import { DashboardLayout } from '../components/DashboardLayout';
 import { PRIORITY_QUEUE } from '../data/mockData';
+import { getLatestRequestXAI } from '../utils/session';
 
 export const SmartPriorityQueuePage: React.FC = () => {
   const [search, setSearch] = useState('');
@@ -9,7 +10,9 @@ export const SmartPriorityQueuePage: React.FC = () => {
   const [sortBy, setSortBy] = useState<'score' | 'weather' | 'area'>('score');
 
   const rows = useMemo(() => {
-    const filtered = PRIORITY_QUEUE.filter((row) => {
+    const latest = getLatestRequestXAI();
+    const combined = latest ? [latest, ...PRIORITY_QUEUE] : PRIORITY_QUEUE;
+    const filtered = combined.filter((row) => {
       if (urgencyFilter !== 'All' && row.urgency !== urgencyFilter) return false;
       if (search.trim()) {
         const q = search.toLowerCase();

@@ -1,0 +1,158 @@
+import React, { useState } from 'react';
+import { Link, useParams } from 'react-router-dom';
+import { PublicNavbar } from '../components/PublicNavbar';
+import { EQUIPMENT_LIST } from '../data/mockData';
+
+export const EquipmentDetailsPage: React.FC = () => {
+  const { id } = useParams<{ id: string }>();
+  const item = EQUIPMENT_LIST.find((e) => e.id === id) || EQUIPMENT_LIST[0];
+
+  const [hours, setHours] = useState(4);
+  const [date, setDate] = useState('2026-06-18');
+  const [slot, setSlot] = useState('08:00 AM – 12:00 PM');
+  const [booked, setBooked] = useState(false);
+
+  const totalCost = hours * item.pricePerHour;
+
+  return (
+    <div className="min-h-screen flex flex-col bg-light-surface text-light-on-surface">
+      <PublicNavbar />
+
+      <main className="flex-1 max-w-[1280px] w-full mx-auto px-page-margin py-8 flex flex-col gap-6">
+        <Link
+          to="/equipment"
+          className="inline-flex items-center gap-1.5 text-light-primary font-label text-label-md hover:underline w-fit"
+        >
+          <span className="material-symbols-outlined text-[18px]">arrow_back</span>
+          <span>Back to Equipment Listing</span>
+        </Link>
+
+        <div className="grid grid-cols-1 lg:grid-cols-12 gap-8 items-start">
+          <div className="lg:col-span-7 flex flex-col gap-6">
+            <div className="rounded-xl overflow-hidden bg-light-surface-container-low border border-light-outline-variant/60 h-80">
+              <img src={item.image} alt={item.name} className="w-full h-full object-cover" />
+            </div>
+
+            <div className="rounded-xl bg-light-surface-container-lowest border border-light-outline-variant/60 p-6 flex flex-col gap-4">
+              <div className="flex flex-wrap items-start justify-between gap-3">
+                <div>
+                  <span className="px-3 py-1 rounded-full bg-success-container text-on-success-container font-label text-label-sm">
+                    {item.categoryLabel} · {item.status}
+                  </span>
+                  <h1 className="font-headline text-headline-lg text-light-on-surface mt-2">
+                    {item.name}
+                  </h1>
+                  <p className="text-body-md text-light-on-surface-variant">{item.specs}</p>
+                </div>
+                <div className="text-right">
+                  <div className="font-headline text-headline-md text-light-primary tabular-nums">
+                    ₹{item.pricePerHour.toLocaleString('en-IN')}/hr
+                  </div>
+                  <div className="text-label-md text-light-on-surface-variant">
+                    ★ {item.rating} ({item.reviews} reviews)
+                  </div>
+                </div>
+              </div>
+
+              <p className="text-body-lg text-light-on-surface">{item.description}</p>
+
+              <div className="flex flex-wrap gap-2 pt-2">
+                {item.features.map((f) => (
+                  <span
+                    key={f}
+                    className="px-3 py-1.5 rounded-full bg-light-surface-container-low text-label-md font-label text-light-on-surface"
+                  >
+                    {f}
+                  </span>
+                ))}
+              </div>
+
+              <div className="pt-4 border-t border-light-outline-variant/40 flex items-center justify-between">
+                <div>
+                  <div className="text-label-sm text-light-on-surface-variant">Verified Owner</div>
+                  <div className="font-title text-title-md text-light-on-surface">
+                    {item.owner} · {item.ownerVillage}
+                  </div>
+                </div>
+                <Link
+                  to="/master-schedule"
+                  className="text-light-primary font-label text-label-md hover:underline"
+                >
+                  View Master Schedule →
+                </Link>
+              </div>
+            </div>
+          </div>
+
+          <aside className="lg:col-span-5 rounded-xl bg-light-surface-container-lowest border border-light-outline-variant/60 shadow-sm p-6 flex flex-col gap-5 sticky top-24">
+            <h2 className="font-headline text-headline-sm text-light-on-surface">
+              Book This Equipment
+            </h2>
+
+            <div className="flex flex-col gap-1.5">
+              <label className="font-label text-label-md">Select Date</label>
+              <input
+                type="date"
+                value={date}
+                onChange={(e) => setDate(e.target.value)}
+                className="rounded-lg border-light-outline-variant bg-light-surface-container-low px-4 py-2.5 text-body-md"
+              />
+            </div>
+
+            <div className="flex flex-col gap-1.5">
+              <label className="font-label text-label-md">Time Window</label>
+              <select
+                value={slot}
+                onChange={(e) => setSlot(e.target.value)}
+                className="rounded-lg border-light-outline-variant bg-light-surface-container-low px-4 py-2.5 text-body-md"
+              >
+                <option>06:00 AM – 10:00 AM</option>
+                <option>08:00 AM – 12:00 PM</option>
+                <option>02:00 PM – 06:00 PM</option>
+              </select>
+            </div>
+
+            <div className="flex flex-col gap-1.5">
+              <label className="font-label text-label-md">Duration (Hours): {hours} hrs</label>
+              <input
+                type="range"
+                min={2}
+                max={12}
+                value={hours}
+                onChange={(e) => setHours(Number(e.target.value))}
+                className="accent-light-primary"
+              />
+            </div>
+
+            <div className="p-4 rounded-xl bg-light-surface-container-low flex items-center justify-between">
+              <span className="font-label text-label-lg text-light-on-surface">Estimated Total</span>
+              <span className="font-headline text-headline-md text-light-primary tabular-nums">
+                ₹{totalCost.toLocaleString('en-IN')}
+              </span>
+            </div>
+
+            <button
+              type="button"
+              onClick={() => setBooked(true)}
+              className="w-full py-3.5 rounded-full bg-light-primary text-light-on-primary font-label text-label-lg hover:bg-light-primary-container transition-colors"
+            >
+              {booked ? 'Booking Confirmed ✓' : 'Confirm Smart Booking'}
+            </button>
+
+            {booked && (
+              <div className="p-4 rounded-xl bg-success-container text-on-success-container text-body-md">
+                Booked <strong>{item.name}</strong> for {date} ({slot}). Your request has been
+                added to the{' '}
+                <Link to="/priority-queue" className="underline font-semibold">
+                  Smart Priority Queue
+                </Link>
+                .
+              </div>
+            )}
+          </aside>
+        </div>
+      </main>
+    </div>
+  );
+};
+

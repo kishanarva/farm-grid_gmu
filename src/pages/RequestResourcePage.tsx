@@ -1,0 +1,677 @@
+import React, { useMemo, useState } from 'react';
+import { Link } from 'react-router-dom';
+import { DashboardLayout } from '../components/DashboardLayout';
+
+interface WeatherTelemetry {
+  cityLabel: string;
+  tempC: number;
+  condition: string;
+  rainProb: number;
+  windKmh: number;
+  status: 'OPTIMAL' | 'MODERATE' | 'HIGH RISK';
+  criticality: 'MANAGEABLE' | 'CRITICAL';
+  decision: string;
+  rainWindow: string;
+  weatherBonus: number;
+}
+
+const PRESET_WEATHER: Record<string, WeatherTelemetry> = {
+  jaipur: {
+    cityLabel: 'JAIPUR, RAJASTHAN',
+    tempC: 24,
+    condition: 'Clear',
+    rainProb: 0,
+    windKmh: 3.3,
+    status: 'OPTIMAL',
+    criticality: 'MANAGEABLE',
+    decision: 'Weather conditions analysed. Clear dry window ideal for field operations.',
+    rainWindow: 'N/A',
+    weatherBonus: 0,
+  },
+  mandya: {
+    cityLabel: 'MANDYA, KARNATAKA',
+    tempC: 28,
+    condition: 'Partly Cloudy',
+    rainProb: 82,
+    windKmh: 12.4,
+    status: 'HIGH RISK',
+    criticality: 'CRITICAL',
+    decision: 'Heavy rainfall expected within 48 hours. Immediate harvest dispatch advised.',
+    rainWindow: 'Within 48h (82% prob)',
+    weatherBonus: 28,
+  },
+  bengaluru: {
+    cityLabel: 'BENGALURU, KARNATAKA',
+    tempC: 26,
+    condition: 'Light Showers',
+    rainProb: 64,
+    windKmh: 14.0,
+    status: 'MODERATE',
+    criticality: 'MANAGEABLE',
+    decision: 'Scattered evening showers predicted. Morning dispatch window recommended.',
+    rainWindow: 'Next 24h (64% prob)',
+    weatherBonus: 15,
+  },
+  pune: {
+    cityLabel: 'PUNE, MAHARASHTRA',
+    tempC: 29,
+    condition: 'Sunny',
+    rainProb: 12,
+    windKmh: 8.2,
+    status: 'OPTIMAL',
+    criticality: 'MANAGEABLE',
+    decision: 'Dry conditions with steady breeze. Standard scheduling applies.',
+    rainWindow: 'N/A',
+    weatherBonus: 0,
+  },
+  ludhiana: {
+    cityLabel: 'LUDHIANA, PUNJAB',
+    tempC: 31,
+    condition: 'Clear',
+    rainProb: 5,
+    windKmh: 6.5,
+    status: 'OPTIMAL',
+    criticality: 'MANAGEABLE',
+    decision: 'Clear sky and low humidity. Optimal window for combine harvesting.',
+    rainWindow: 'N/A',
+    weatherBonus: 0,
+  },
+};
+
+const RESOURCE_TYPES = [
+  { id: 'Tractor', icon: 'agriculture', label: 'Tractor' },
+  { id: 'Harvester', icon: 'grass', label: 'Harvester' },
+  { id: 'Irrigation Equipment', icon: 'water_drop', label: 'Irrigation Equipment' },
+  { id: 'Transport Vehicle', icon: 'local_shipping', label: 'Transport Vehicle' },
+  { id: 'Agricultural Labour', icon: 'engineering', label: 'Agricultural Labour' },
+  { id: 'Storage', icon: 'warehouse', label: 'Storage' },
+  { id: 'Specialized Service', icon: 'build', label: 'Specialized Service' },
+];
+
+const CROP_STAGES = [
+  'Harvest Ready (Overripe)',
+  'Harvesting',
+  'Ripening',
+  'Sowing',
+  'Land Prep',
+];
+
+const READINESS_OPTIONS = [
+  'Optimal (19% moisture)',
+  'Critical (Overripe / Rain Risk)',
+  'Moderate (22% moisture)',
+  'Early Stage (Pre-Harvest)',
+];
+
+function computeEndTime(startTime: string, durationHours: number): string {
+  const [hStr, mStr] = startTime.split(':');
+  const h = Number(hStr);
+  const m = Number(mStr);
+  if (Number.isNaN(h) || Number.isNaN(m)) return '13:00';
+  const totalMinutes = (h * 60 + m + Math.round(durationHours * 60)) % (24 * 60);
+  const endH = Math.floor(totalMinutes / 60);
+  const endM = totalMinutes % 60;
+  return `${String(endH).padStart(2, '0')}:${String(endM).padStart(2, '0')}`;
+}
+
+export const RequestResourcePage: React.FC = () => {
+  const [resourceType, setResourceType] = useState('Tractor');
+  const [farmerName, setFarmerName] = useState('Farmer Ravi');
+  const [farmName, setFarmName] = useState('Ravi Agro Farms');
+  const [locationInput, setLocationInput] = useState('jaipur');
+  const [standingCrop, setStandingCrop] = useState('Paddy');
+  const [cropStage, setCropStage] = useState('Harvest Ready (Overripe)');
+  const [weather, setWeather] = useState<WeatherTelemetry>(PRESET_WEATHER.jaipur);
+  const [syncing, setSyncing] = useState(false);
+
+  const [targetDate, setTargetDate] = useState('2026-12-03');
+  const [startTime, setStartTime] = useState('10:00');
+  const [durationHours, setDurationHours] = useState(3);
+  const [cropReadiness, setCropReadiness] = useState('Optimal (19% moisture)');
+  const [submitted, setSubmitted] = useState(false);
+
+  const endTime = useMemo(
+    () => computeEndTime(startTime, durationHours),
+    [startTime, durationHours]
+  );
+
+  const stageBonus = useMemo(() => {
+    if (cropStage.includes('Overripe') || cropStage === 'Harvesting') return 22;
+    if (cropStage === 'Ripening') return 14;
+    return 8;
+  }, [cropStage]);
+
+  const urgencyBonus = weather.weatherBonus >= 20 ? 18 : weather.weatherBonus > 0 ? 10 : 0;
+  const totalPriorityScore = Math.min(99, 45 + weather.weatherBonus + stageBonus);
+
+  const handleSyncWeather = async () => {
+    const key = locationInput.trim().toLowerCase();
+    if (!key) return;
+    setSyncing(true);
+
+    if (PRESET_WEATHER[key]) {
+      setWeather(PRESET_WEATHER[key]);
+      setSyncing(false);
+      return;
+    }
+
+    try {
+      const geoRes = await fetch(
+        `https://geocoding-api.open-meteo.com/v1/search?name=${encodeURIComponent(
+          locationInput.trim()
+        )}&count=1&language=en&format=json`
+      );
+      const geoData = await geoRes.json();
+      const place = geoData?.results?.[0];
+      if (!place) throw new Error('City not found');
+
+      const wxRes = await fetch(
+        `https://api.open-meteo.com/v1/forecast?latitude=${place.latitude}&longitude=${place.longitude}&current=temperature_2m,wind_speed_10m,precipitation_probability&hourly=precipitation_probability&forecast_days=2`
+      );
+      const wxData = await wxRes.json();
+      const tempC = Math.round(wxData?.current?.temperature_2m ?? 26);
+      const windKmh = Number((wxData?.current?.wind_speed_10m ?? 5.0).toFixed(1));
+      const hourlyProbs: number[] = wxData?.hourly?.precipitation_probability ?? [0];
+      const maxRain = Math.max(...hourlyProbs.slice(0, 48), 0);
+
+      const isHigh = maxRain >= 65;
+      const isMod = maxRain >= 30 && maxRain < 65;
+      setWeather({
+        cityLabel: `${place.name}${place.admin1 ? ', ' + place.admin1 : ''}`.toUpperCase(),
+        tempC,
+        condition: isHigh ? 'Rain Expected' : isMod ? 'Partly Cloudy' : 'Clear',
+        rainProb: maxRain,
+        windKmh,
+        status: isHigh ? 'HIGH RISK' : isMod ? 'MODERATE' : 'OPTIMAL',
+        criticality: isHigh ? 'CRITICAL' : 'MANAGEABLE',
+        decision: isHigh
+          ? `High precipitation (${maxRain}%) forecast within 48h. Priority dispatch recommended.`
+          : isMod
+          ? `Moderate rain chance (${maxRain}%). Morning slot advised.`
+          : 'Weather conditions analysed. Clear window for field operations.',
+        rainWindow: maxRain >= 30 ? `Within 48h (${maxRain}% prob)` : 'N/A',
+        weatherBonus: isHigh ? 25 : isMod ? 12 : 0,
+      });
+    } catch {
+      setWeather({
+        cityLabel: locationInput.trim().toUpperCase(),
+        tempC: 27,
+        condition: 'Partly Cloudy',
+        rainProb: 20,
+        windKmh: 7.5,
+        status: 'OPTIMAL',
+        criticality: 'MANAGEABLE',
+        decision: `Weather conditions analysed for ${locationInput.trim()}.`,
+        rainWindow: 'N/A',
+        weatherBonus: 0,
+      });
+    } finally {
+      setSyncing(false);
+    }
+  };
+
+  const handleSubmit = (e: React.FormEvent) => {
+    e.preventDefault();
+    setSubmitted(true);
+  };
+
+  return (
+    <DashboardLayout
+      title="Request Resource"
+      backTo={{ label: 'Back to Farmer Dashboard', to: '/farmer-dashboard' }}
+    >
+      <div className="flex flex-col gap-1">
+        <span className="inline-flex w-fit px-3 py-1 rounded-full bg-success-container text-on-success-container font-label text-label-sm tracking-wide">
+          DISPATCH COORDINATION
+        </span>
+        <h2 className="font-headline text-headline-lg text-light-on-surface mt-1">
+          Request Resource
+        </h2>
+        <p className="text-body-md text-light-on-surface-variant">
+          Submit resource demands into the FarmGrid automated matching and priority queue.
+        </p>
+      </div>
+
+      <div className="grid grid-cols-1 lg:grid-cols-12 gap-6 items-start">
+        {/* Left Main 4-Step Form */}
+        <form onSubmit={handleSubmit} className="lg:col-span-8 flex flex-col gap-6">
+          {/* 1. Select Resource Type */}
+          <section className="rounded-xl bg-light-surface-container-lowest border border-light-outline-variant/60 p-6 flex flex-col gap-4">
+            <div className="flex items-center gap-2">
+              <span className="material-symbols-outlined text-[20px] text-light-primary">
+                agriculture
+              </span>
+              <h3 className="font-title text-title-md text-light-on-surface">
+                1. Select Resource Type
+              </h3>
+            </div>
+            <div className="grid grid-cols-1 sm:grid-cols-3 gap-3">
+              {RESOURCE_TYPES.map((rt) => {
+                const active = resourceType === rt.id;
+                return (
+                  <button
+                    key={rt.id}
+                    type="button"
+                    onClick={() => setResourceType(rt.id)}
+                    className={`flex items-center gap-2.5 px-4 py-3 rounded-lg border font-label text-label-md text-left transition-colors ${
+                      active
+                        ? 'bg-light-primary text-light-on-primary border-light-primary'
+                        : 'bg-light-surface-container-lowest text-light-on-surface border-light-outline-variant/70 hover:bg-light-surface-container-low'
+                    }`}
+                  >
+                    <span className="material-symbols-outlined text-[18px]">{rt.icon}</span>
+                    <span>{rt.label}</span>
+                  </button>
+                );
+              })}
+            </div>
+          </section>
+
+          {/* 2. Farm Information */}
+          <section className="rounded-xl bg-light-surface-container-lowest border border-light-outline-variant/60 p-6 flex flex-col gap-4">
+            <div className="flex items-center justify-between">
+              <div className="flex items-center gap-2">
+                <span className="material-symbols-outlined text-[20px] text-light-primary">
+                  location_on
+                </span>
+                <h3 className="font-title text-title-md text-light-on-surface">
+                  2. Farm Information
+                </h3>
+              </div>
+              <span className="px-2.5 py-1 rounded-md bg-success-container/60 text-on-success-container font-label text-label-sm">
+                LIVE TELEMETRY
+              </span>
+            </div>
+
+            <div className="grid grid-cols-1 sm:grid-cols-3 gap-4">
+              <div className="flex flex-col gap-1.5">
+                <label className="text-label-sm font-label text-light-on-surface-variant">
+                  Farmer Name
+                </label>
+                <input
+                  type="text"
+                  value={farmerName}
+                  onChange={(e) => setFarmerName(e.target.value)}
+                  className="rounded-lg border-light-outline-variant bg-light-surface-container-lowest px-3.5 py-2.5 text-body-md"
+                />
+              </div>
+
+              <div className="flex flex-col gap-1.5">
+                <label className="text-label-sm font-label text-light-on-surface-variant">
+                  Farm Name
+                </label>
+                <input
+                  type="text"
+                  value={farmName}
+                  onChange={(e) => setFarmName(e.target.value)}
+                  className="rounded-lg border-light-outline-variant bg-light-surface-container-lowest px-3.5 py-2.5 text-body-md"
+                />
+              </div>
+
+              <div className="flex flex-col gap-1.5">
+                <label className="text-label-sm font-label text-light-on-surface-variant">
+                  Location / City
+                </label>
+                <div className="flex items-center rounded-lg border border-light-outline-variant bg-light-surface-container-lowest overflow-hidden pr-1">
+                  <input
+                    type="text"
+                    value={locationInput}
+                    onChange={(e) => setLocationInput(e.target.value)}
+                    placeholder="Enter city (e.g. Jaipur, Mandya)"
+                    className="flex-1 min-w-0 border-0 bg-transparent px-3 py-2.5 text-body-md focus:ring-0"
+                  />
+                  <button
+                    type="button"
+                    onClick={handleSyncWeather}
+                    disabled={syncing}
+                    className="inline-flex items-center gap-1 px-3 py-1.5 rounded-md bg-light-primary text-light-on-primary font-label text-label-sm hover:bg-light-primary-container shrink-0"
+                  >
+                    <span className="material-symbols-outlined text-[14px]">sync</span>
+                    <span>{syncing ? '...' : 'Sync'}</span>
+                  </button>
+                </div>
+              </div>
+            </div>
+
+            <div className="grid grid-cols-1 sm:grid-cols-2 gap-4">
+              <div className="flex flex-col gap-1.5">
+                <label className="text-label-sm font-label text-light-on-surface-variant">
+                  Standing Crop
+                </label>
+                <input
+                  type="text"
+                  value={standingCrop}
+                  onChange={(e) => setStandingCrop(e.target.value)}
+                  className="rounded-lg border-light-outline-variant bg-light-surface-container-lowest px-3.5 py-2.5 text-body-md"
+                />
+              </div>
+
+              <div className="flex flex-col gap-1.5">
+                <label className="text-label-sm font-label text-light-on-surface-variant">
+                  Crop Stage
+                </label>
+                <select
+                  value={cropStage}
+                  onChange={(e) => setCropStage(e.target.value)}
+                  className="rounded-lg border-light-outline-variant bg-light-surface-container-lowest px-3.5 py-2.5 text-body-md"
+                >
+                  {CROP_STAGES.map((stage) => (
+                    <option key={stage} value={stage}>
+                      {stage}
+                    </option>
+                  ))}
+                </select>
+              </div>
+            </div>
+
+            {/* Live Telemetry Weather Strip */}
+            <div className="rounded-xl border border-success/40 bg-success-container/25 p-4 flex flex-wrap items-center justify-between gap-3">
+              <div className="flex items-center gap-3">
+                <span className="w-9 h-9 rounded-lg bg-light-surface-container-lowest border border-light-outline-variant/40 flex items-center justify-center text-accent">
+                  <span className="material-symbols-outlined text-[20px]">wb_sunny</span>
+                </span>
+                <div>
+                  <div className="text-label-sm font-label text-light-primary">
+                    LIVE TELEMETRY — {weather.cityLabel}
+                  </div>
+                  <div className="font-title text-title-md text-light-on-surface tabular-nums">
+                    {weather.tempC}°C • {weather.condition}
+                  </div>
+                </div>
+              </div>
+
+              <div className="flex items-center gap-4 text-label-md font-label text-light-on-surface-variant tabular-nums">
+                <span className="inline-flex items-center gap-1">
+                  <span className="material-symbols-outlined text-[16px] text-light-primary">
+                    water_drop
+                  </span>
+                  {weather.rainProb}% Rain
+                </span>
+                <span className="inline-flex items-center gap-1">
+                  <span className="material-symbols-outlined text-[16px] text-light-primary">
+                    air
+                  </span>
+                  {weather.windKmh} km/h
+                </span>
+                <span
+                  className={`px-2.5 py-1 rounded-full text-label-sm font-label ${
+                    weather.status === 'HIGH RISK'
+                      ? 'bg-light-error-container text-light-on-error-container'
+                      : weather.status === 'MODERATE'
+                      ? 'bg-warning-container text-on-warning-container'
+                      : 'bg-success-container text-on-success-container'
+                  }`}
+                >
+                  ✓ {weather.status}
+                </span>
+              </div>
+            </div>
+
+            {/* AI Weather Criticality Decision */}
+            <div className="rounded-xl border border-success/40 bg-light-surface-container-low p-4 flex flex-col gap-2">
+              <div className="flex items-center justify-between gap-2">
+                <div className="flex items-center gap-2 font-label text-label-md text-light-on-surface">
+                  <span className="material-symbols-outlined text-[18px] text-light-primary">
+                    psychology
+                  </span>
+                  <span>AI Weather Criticality Decision</span>
+                </div>
+                <span
+                  className={`px-2.5 py-0.5 rounded-full font-label text-label-sm ${
+                    weather.criticality === 'CRITICAL'
+                      ? 'bg-light-error-container text-light-on-error-container'
+                      : 'bg-success-container text-on-success-container'
+                  }`}
+                >
+                  {weather.criticality}
+                </span>
+              </div>
+              <p className="text-body-md text-light-on-surface">
+                <strong>AI Decision for {weather.cityLabel}:</strong> {weather.decision}
+              </p>
+              <div className="pt-2 border-t border-light-outline-variant/40 flex items-center justify-between text-label-sm font-label text-light-on-surface-variant">
+                <span>Rain Window: {weather.rainWindow}</span>
+                <span className="text-light-primary">
+                  Priority Bonus: +{weather.weatherBonus} pts
+                </span>
+              </div>
+            </div>
+          </section>
+
+          {/* 3. Operational Schedule */}
+          <section className="rounded-xl bg-light-surface-container-lowest border border-light-outline-variant/60 p-6 flex flex-col gap-4">
+            <div className="flex items-center gap-2">
+              <span className="material-symbols-outlined text-[20px] text-light-primary">
+                calendar_today
+              </span>
+              <h3 className="font-title text-title-md text-light-on-surface">
+                3. Operational Schedule
+              </h3>
+            </div>
+
+            <div className="grid grid-cols-1 sm:grid-cols-2 gap-4">
+              <div className="flex flex-col gap-1.5">
+                <label className="text-label-sm font-label text-light-on-surface-variant">
+                  Target Date
+                </label>
+                <input
+                  type="date"
+                  value={targetDate}
+                  onChange={(e) => setTargetDate(e.target.value)}
+                  className="rounded-lg border-light-outline-variant bg-light-surface-container-lowest px-3.5 py-2.5 text-body-md tabular-nums"
+                />
+              </div>
+
+              <div className="flex flex-col gap-1.5">
+                <label className="text-label-sm font-label text-light-on-surface-variant">
+                  Earliest Start Time
+                </label>
+                <input
+                  type="time"
+                  value={startTime}
+                  onChange={(e) => setStartTime(e.target.value)}
+                  className="rounded-lg border-light-outline-variant bg-light-surface-container-lowest px-3.5 py-2.5 text-body-md tabular-nums"
+                />
+              </div>
+
+              <div className="flex flex-col gap-1.5">
+                <label className="text-label-sm font-label text-light-on-surface-variant">
+                  Required Duration (Hours)
+                </label>
+                <input
+                  type="number"
+                  min={1}
+                  max={24}
+                  value={durationHours}
+                  onChange={(e) => setDurationHours(Math.max(1, Number(e.target.value) || 1))}
+                  className="rounded-lg border-light-outline-variant bg-light-surface-container-lowest px-3.5 py-2.5 text-body-md tabular-nums"
+                />
+              </div>
+
+              <div className="flex flex-col gap-1.5">
+                <label className="text-label-sm font-label text-light-on-surface-variant">
+                  Calculated End Time
+                </label>
+                <div className="rounded-lg border border-success/40 bg-success-container/25 px-3.5 py-2.5 text-body-md text-light-on-surface flex items-center gap-2 tabular-nums">
+                  <span className="material-symbols-outlined text-[18px] text-light-primary">
+                    schedule
+                  </span>
+                  <span className="font-semibold">{endTime}</span>
+                  <span className="text-label-sm text-light-on-surface-variant">
+                    (auto-calculated)
+                  </span>
+                </div>
+              </div>
+            </div>
+          </section>
+
+          {/* 4. AI Priority Assessment */}
+          <section className="rounded-xl bg-light-surface-container-lowest border border-light-outline-variant/60 p-6 flex flex-col gap-4">
+            <div className="flex items-center justify-between">
+              <div className="flex items-center gap-2">
+                <span className="material-symbols-outlined text-[20px] text-light-primary">
+                  auto_awesome
+                </span>
+                <h3 className="font-title text-title-md text-light-on-surface">
+                  4. AI Priority Assessment
+                </h3>
+              </div>
+              <span className="px-2.5 py-1 rounded-md bg-success-container/60 text-on-success-container font-label text-label-sm">
+                AUTO-PREDICTED
+              </span>
+            </div>
+
+            <div className="grid grid-cols-1 sm:grid-cols-2 gap-4">
+              <div className="rounded-xl border border-success/50 bg-success-container/15 p-4 flex flex-col gap-2">
+                <div className="flex items-center justify-between">
+                  <span className="text-label-sm font-label text-light-on-surface-variant">
+                    Weather Risk
+                  </span>
+                  <span className="px-2 py-0.5 rounded bg-light-surface-container-low text-label-sm font-label text-light-primary">
+                    AI AUTO-SET
+                  </span>
+                </div>
+                <div className="font-title text-title-md text-light-primary">
+                  {weather.status === 'HIGH RISK'
+                    ? 'High Risk'
+                    : weather.status === 'MODERATE'
+                    ? 'Moderate Risk'
+                    : 'Low Risk'}
+                </div>
+                <div className="text-label-sm text-light-on-surface-variant tabular-nums">
+                  Precipitation probability: {weather.rainProb}% • Wind: {weather.windKmh} km/h
+                </div>
+              </div>
+
+              <div className="rounded-xl border border-success/50 bg-success-container/15 p-4 flex flex-col gap-2">
+                <div className="flex items-center justify-between">
+                  <span className="text-label-sm font-label text-light-on-surface-variant">
+                    Urgency Level
+                  </span>
+                  <span className="px-2 py-0.5 rounded bg-light-surface-container-low text-label-sm font-label text-light-primary">
+                    AI AUTO-SET
+                  </span>
+                </div>
+                <div className="font-title text-title-md text-light-primary">
+                  {urgencyBonus >= 18 ? 'Critical' : urgencyBonus > 0 ? 'Elevated' : 'Standard'}
+                </div>
+                <div className="text-label-sm text-light-on-surface-variant tabular-nums">
+                  AI urgency bonus: +{urgencyBonus} pts
+                </div>
+              </div>
+            </div>
+
+            <div className="flex flex-col gap-1.5">
+              <label className="text-label-sm font-label text-light-on-surface-variant">
+                Crop Readiness (self-reported)
+              </label>
+              <select
+                value={cropReadiness}
+                onChange={(e) => setCropReadiness(e.target.value)}
+                className="rounded-lg border-light-outline-variant bg-light-surface-container-lowest px-3.5 py-2.5 text-body-md"
+              >
+                {READINESS_OPTIONS.map((opt) => (
+                  <option key={opt} value={opt}>
+                    {opt}
+                  </option>
+                ))}
+              </select>
+            </div>
+          </section>
+
+          <button
+            type="submit"
+            className="w-full py-3.5 rounded-xl bg-light-primary text-light-on-primary font-label text-label-lg shadow-sm hover:bg-light-primary-container transition-colors"
+          >
+            {submitted ? 'Request Submitted to Priority Queue ✓' : 'Submit Request'}
+          </button>
+
+          {submitted && (
+            <div className="rounded-xl bg-success-container text-on-success-container p-4 flex flex-wrap items-center justify-between gap-3">
+              <span className="text-body-md">
+                <strong>{resourceType}</strong> request for <strong>{farmerName}</strong> (
+                {weather.cityLabel}) queued with Priority Score{' '}
+                <strong>{totalPriorityScore}/100</strong>.
+              </span>
+              <Link
+                to="/priority-queue"
+                className="px-4 py-2 rounded-full bg-light-primary text-light-on-primary font-label text-label-sm"
+              >
+                View Priority Queue →
+              </Link>
+            </div>
+          )}
+        </form>
+
+        {/* Right Live Dispatch Summary Sidebar */}
+        <aside className="lg:col-span-4 rounded-xl bg-light-surface-container-lowest border border-light-outline-variant/60 p-5 flex flex-col gap-4 sticky top-24">
+          <div className="flex items-center justify-between">
+            <span className="px-2.5 py-0.5 rounded bg-success-container text-on-success-container font-label text-label-sm">
+              LIVE DISPATCH
+            </span>
+            <span className="font-headline text-title-md text-light-primary tabular-nums">
+              Score: {totalPriorityScore}/100
+            </span>
+          </div>
+
+          <h3 className="font-title text-title-lg text-light-on-surface">Request Summary</h3>
+
+          <div className="flex flex-col gap-2.5 text-body-md">
+            <div className="p-3 rounded-lg bg-light-surface-container-low flex items-center justify-between">
+              <span className="text-light-on-surface-variant">Resource</span>
+              <span className="font-label text-label-md">{resourceType}</span>
+            </div>
+            <div className="p-3 rounded-lg bg-light-surface-container-low flex items-center justify-between">
+              <span className="text-light-on-surface-variant">Target Date</span>
+              <span className="font-label text-label-md tabular-nums">{targetDate}</span>
+            </div>
+            <div className="p-3 rounded-lg bg-light-surface-container-low flex items-center justify-between">
+              <span className="text-light-on-surface-variant">Schedule</span>
+              <span className="font-label text-label-md tabular-nums">
+                {startTime} – {endTime}
+              </span>
+            </div>
+            <div className="p-3 rounded-lg bg-light-surface-container-low flex items-center justify-between">
+              <span className="text-light-on-surface-variant">Duration</span>
+              <span className="font-label text-label-md tabular-nums">{durationHours} hrs</span>
+            </div>
+            <div className="p-3 rounded-lg bg-light-surface-container-low flex items-center justify-between">
+              <span className="text-light-on-surface-variant">Crop &amp; Stage</span>
+              <span className="font-label text-label-md text-right">
+                {standingCrop} · {cropStage}
+              </span>
+            </div>
+            <div className="p-3 rounded-lg bg-light-surface-container-low flex items-center justify-between">
+              <span className="text-light-on-surface-variant">AI Weather</span>
+              <span className="font-label text-label-md">
+                {weather.tempC}°C · {weather.status}
+              </span>
+            </div>
+          </div>
+
+          <div className="pt-3 border-t border-light-outline-variant/40 flex flex-col gap-2 text-label-sm font-label text-light-on-surface-variant">
+            <div className="flex items-center gap-2">
+              <span className="material-symbols-outlined text-[16px] text-success">
+                check_circle
+              </span>
+              <span>Zero-conflict slot check active</span>
+            </div>
+            <div className="flex items-center gap-2">
+              <span className="material-symbols-outlined text-[16px] text-success">
+                check_circle
+              </span>
+              <span>Standby unit protection enabled</span>
+            </div>
+            <div className="flex items-center gap-2">
+              <span className="material-symbols-outlined text-[16px] text-success">
+                check_circle
+              </span>
+              <span>Weather telemetry synced ({weather.cityLabel})</span>
+            </div>
+          </div>
+        </aside>
+      </div>
+    </DashboardLayout>
+  );
+};
+

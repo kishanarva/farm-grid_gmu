@@ -13,8 +13,8 @@ export const LandingPage: React.FC = () => {
 
       <main className="flex-1 p-0">
         {/* Full-Screen Edge-to-Edge Scenic Hero */}
-        <section className="hero-scenic-bg w-full min-h-[calc(100vh-68px)] flex flex-col items-center justify-start pt-16 md:pt-24 pb-12 px-5 text-center">
-          <div className="max-w-3xl mx-auto flex flex-col items-center gap-5 pop-in-3d">
+        <section className="hero-scenic-bg w-full min-h-[calc(100vh-64px)] flex flex-col items-center justify-start pt-8 md:pt-12 pb-12 px-5 text-center">
+          <div className="max-w-3xl mx-auto flex flex-col items-center gap-4 pop-in-3d">
             <span className="inline-flex items-center px-4 py-1.5 rounded-full bg-[#E9F5EA] text-[#075C35] border border-[#16834B]/15 font-label text-[0.76rem] font-semibold">
               Smart Resource Coordination
             </span>
@@ -24,7 +24,7 @@ export const LandingPage: React.FC = () => {
               <span className="text-[#34BD4B] block sm:inline">Right Resource, On Time</span>
             </h1>
 
-            <p className="font-body text-[15px] md:text-[17px] text-[#718078] max-w-2xl leading-[1.6] text-pretty">
+            <p className="font-body text-[15px] md:text-[17px] text-[#526058] max-w-2xl leading-[1.6] text-pretty">
               FarmGrid intelligently matches farmers with tractors, harvesters, irrigation
               equipment, transport, storage, and skilled labour—fairly and transparently.
             </p>

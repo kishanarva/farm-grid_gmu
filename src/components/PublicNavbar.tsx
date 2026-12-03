@@ -18,7 +18,7 @@ export const PublicNavbar: React.FC<{ transparent?: boolean }> = ({ transparent 
           : 'glass-topbar'
       }`}
     >
-      <div className="max-w-[1280px] mx-auto px-5 md:px-6 h-18 py-3.5 flex items-center justify-between gap-6">
+      <div className="w-full px-6 md:px-10 h-18 py-3.5 flex items-center justify-between gap-6">
         <Link
           to="/"
           className="flex items-center gap-2.5 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[#075C35] rounded-md"

@@ -1,7 +1,15 @@
 import React, { useState } from 'react';
 import { Link } from 'react-router-dom';
 import { EQUIPMENT_LIST, EquipmentItem } from '../data/mockData';
-import { addRegisteredEquipment, getAllBookings, getSharedEquipment, setEquipmentStatus } from '../utils/session';
+import { ProfileEditModal } from '../components/ProfileEditModal';
+import {
+  addRegisteredEquipment,
+  getAllBookings,
+  getRoleProfile,
+  getSharedEquipment,
+  RoleProfile,
+  setEquipmentStatus,
+} from '../utils/session';
 
 type OwnerTab = 'fleet' | 'register' | 'revenue' | 'history' | 'reviews' | 'status';
 
@@ -161,12 +169,8 @@ export const OwnerDashboardPage: React.FC = () => {
   const [activeTab, setActiveTab] = useState<OwnerTab>('fleet');
   const [mobileMenuOpen, setMobileMenuOpen] = useState(false);
 
-  const [ownerProfile] = useState({
-    name: 'Rajesh Patel',
-    age: 42,
-    serviceLocations: 'Mandya, Maddur, Srirangapatna, Pandavapura (25 km radius)',
-    phone: '+91 98450 77889',
-  });
+  const [ownerProfile, setOwnerProfile] = useState<RoleProfile>(() => getRoleProfile('owner'));
+  const [editProfileOpen, setEditProfileOpen] = useState(false);
 
   const [vehicles, setVehicles] = useState<OwnerVehicle[]>(() => loadOwnerVehicles());
   const [historyFilter, setHistoryFilter] = useState<'All' | 'Paid' | 'Pending'>('All');
@@ -411,11 +415,19 @@ export const OwnerDashboardPage: React.FC = () => {
               <section className="glass-card p-6 flex flex-col gap-5">
                 <div className="flex flex-wrap items-center justify-between gap-4">
                   <div className="flex items-center gap-4">
-                    <span className="w-14 h-14 rounded-2xl bg-[#E9F5EA] text-[#075C35] flex items-center justify-center font-headline text-[22px] font-bold">
-                      {ownerProfile.name
-                        .split(' ')
-                        .map((n) => n[0])
-                        .join('')}
+                    <span className="w-14 h-14 rounded-2xl bg-[#E9F5EA] text-[#075C35] flex items-center justify-center font-headline text-[22px] font-bold overflow-hidden shrink-0">
+                      {ownerProfile.avatar ? (
+                        <img
+                          src={ownerProfile.avatar}
+                          alt={ownerProfile.name}
+                          className="w-full h-full object-cover"
+                        />
+                      ) : (
+                        ownerProfile.name
+                          .split(' ')
+                          .map((n) => n[0])
+                          .join('')
+                      )}
                     </span>
                     <div>
                       <span className="px-2.5 py-0.5 rounded-full bg-[#E9F5EA] text-[#075C35] text-[11px] font-semibold">
@@ -429,13 +441,23 @@ export const OwnerDashboardPage: React.FC = () => {
                       </p>
                     </div>
                   </div>
-                  <button
-                    type="button"
-                    onClick={() => setActiveTab('register')}
-                    className="px-5 py-2.5 rounded-full bg-[#075C35] text-white font-label text-[13px] font-semibold hover:bg-[#16834B] transition-colors"
-                  >
-                    + Register Machinery
-                  </button>
+                  <div className="flex flex-wrap items-center gap-2.5">
+                    <button
+                      type="button"
+                      onClick={() => setEditProfileOpen(true)}
+                      className="inline-flex items-center gap-1.5 px-4 py-2.5 rounded-full border border-[#E5EAE5] bg-white text-[#17251C] font-label text-[13px] font-semibold hover:border-[#16834B] hover:text-[#075C35] transition-colors"
+                    >
+                      <span className="material-symbols-outlined text-[16px]">edit</span>
+                      <span>Edit Profile</span>
+                    </button>
+                    <button
+                      type="button"
+                      onClick={() => setActiveTab('register')}
+                      className="px-5 py-2.5 rounded-full bg-[#075C35] text-white font-label text-[13px] font-semibold hover:bg-[#16834B] transition-colors"
+                    >
+                      + Register Machinery
+                    </button>
+                  </div>
                 </div>
 
                 <div className="grid grid-cols-1 sm:grid-cols-3 gap-4 pt-2 border-t border-[#E5EAE5]">
@@ -452,7 +474,7 @@ export const OwnerDashboardPage: React.FC = () => {
                       Service Locations Provided
                     </div>
                     <div className="font-title text-[14px] font-semibold text-[#17251C] mt-1">
-                      {ownerProfile.serviceLocations}
+                      {ownerProfile.location}
                     </div>
                   </div>
                   <div className="p-4 rounded-xl bg-[#F7F9F4]">
@@ -973,6 +995,14 @@ export const OwnerDashboardPage: React.FC = () => {
           )}
         </main>
       </div>
+
+      {editProfileOpen && (
+        <ProfileEditModal
+          role="owner"
+          onClose={() => setEditProfileOpen(false)}
+          onSaved={(updated) => setOwnerProfile(updated)}
+        />
+      )}
     </div>
   );
 };

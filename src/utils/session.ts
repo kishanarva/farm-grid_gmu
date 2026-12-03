@@ -111,6 +111,79 @@ export function saveRequestDraft(draft: RequestDraft): void {
   }
 }
 
+export interface RoleProfile {
+  name: string;
+  age: number;
+  phone: string;
+  email: string;
+  location: string;
+  extra: string;
+  avatar: string;
+}
+
+const ROLE_PROFILES_KEY = 'farmgrid_role_profiles';
+
+const DEFAULT_ROLE_PROFILES: Record<'farmer' | 'owner' | 'admin', RoleProfile> = {
+  farmer: {
+    name: 'Ramesh Gowda',
+    age: 38,
+    phone: '+91 98450 11223',
+    email: 'ramesh.gowda@farmgrid.coop',
+    location: 'Mandya North, Karnataka',
+    extra: 'Paddy & Sugarcane · 12.5 Acres',
+    avatar: '',
+  },
+  owner: {
+    name: 'Rajesh Patel',
+    age: 42,
+    phone: '+91 98450 77889',
+    email: 'rajesh.patel@farmgrid.coop',
+    location: 'Mandya, Maddur, Srirangapatna, Pandavapura (25 km radius)',
+    extra: 'Verified Fleet Owner · 5 Vehicles',
+    avatar: '',
+  },
+  admin: {
+    name: 'Dr. Kavitha Rao',
+    age: 45,
+    phone: '+91 98450 99001',
+    email: 'kavitha.rao@farmgrid.coop',
+    location: 'Mandya & Mysuru District Hub',
+    extra: 'Regional Coordinator (Admin)',
+    avatar: '',
+  },
+};
+
+export function getRoleProfile(role: 'farmer' | 'owner' | 'admin'): RoleProfile {
+  try {
+    const raw = localStorage.getItem(ROLE_PROFILES_KEY);
+    const parsed = raw ? JSON.parse(raw) : {};
+    const base = parsed[role] || DEFAULT_ROLE_PROFILES[role];
+    if (role === 'farmer') {
+      return { ...base, name: getLoggedInFarmer() };
+    }
+    return base;
+  } catch {
+    return DEFAULT_ROLE_PROFILES[role];
+  }
+}
+
+export function saveRoleProfile(
+  role: 'farmer' | 'owner' | 'admin',
+  profile: RoleProfile
+): void {
+  try {
+    const raw = localStorage.getItem(ROLE_PROFILES_KEY);
+    const parsed = raw ? JSON.parse(raw) : {};
+    parsed[role] = profile;
+    localStorage.setItem(ROLE_PROFILES_KEY, JSON.stringify(parsed));
+    if (role === 'farmer' && profile.name.trim()) {
+      setLoggedInFarmer(profile.name.trim());
+    }
+  } catch {
+    // ignore storage errors
+  }
+}
+
 export function getRequestDraft(): RequestDraft | null {
   try {
     const raw = localStorage.getItem(REQUEST_DRAFT_KEY);

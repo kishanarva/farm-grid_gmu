@@ -1,13 +1,16 @@
 import React, { useState } from 'react';
 import { Link } from 'react-router-dom';
 import { DashboardLayout } from '../components/DashboardLayout';
-import { FARMER_AVATAR_IMAGE, PADDY_BANNER_IMAGE } from '../data/mockData';
+import { ProfileEditModal } from '../components/ProfileEditModal';
+import { PADDY_BANNER_IMAGE } from '../data/mockData';
 import {
   getBookingsForFarmer,
   getLatestRequestXAI,
   getLoggedInFarmer,
+  getRoleProfile,
   getSharedEquipment,
   getSyncedWeather,
+  RoleProfile,
   setLoggedInFarmer,
 } from '../utils/session';
 
@@ -43,6 +46,8 @@ const FARMER_PROFILES = {
 
 export const FarmerDashboardPage: React.FC = () => {
   const [loggedInName, setLoggedInName] = useState<string>(() => getLoggedInFarmer());
+  const [farmerProfile, setFarmerProfile] = useState<RoleProfile>(() => getRoleProfile('farmer'));
+  const [editProfileOpen, setEditProfileOpen] = useState(false);
   const [weather] = useState(() => getSyncedWeather());
   const [latestRequest] = useState(() => getLatestRequestXAI());
   const [nearbyEquipment] = useState(() => getSharedEquipment().slice(0, 3));
@@ -75,17 +80,26 @@ export const FarmerDashboardPage: React.FC = () => {
             <option value="Lakshmi Devi">Lakshmi Devi</option>
             <option value="Suresh Kulkarni">Suresh Kulkarni</option>
           </select>
-          <div className="hidden sm:flex items-center gap-2 pl-1 pr-3 py-1 rounded-full bg-light-surface-container-low">
-            <img
-              src={FARMER_AVATAR_IMAGE}
-              alt={firstName}
-              onError={(e) => {
-                e.currentTarget.style.display = 'none';
-              }}
-              className="w-8 h-8 rounded-full object-cover bg-success-container"
-            />
+          <button
+            type="button"
+            onClick={() => setEditProfileOpen(true)}
+            className="flex items-center gap-2 pl-1.5 pr-3.5 py-1 rounded-full bg-light-surface-container-low border border-[#E5EAE5] hover:border-[#16834B] transition-colors"
+            title="Edit Farmer Profile"
+          >
+            <span className="w-8 h-8 rounded-full bg-[#E9F5EA] text-[#075C35] font-bold text-[12px] flex items-center justify-center overflow-hidden shrink-0">
+              {farmerProfile.avatar ? (
+                <img
+                  src={farmerProfile.avatar}
+                  alt={firstName}
+                  className="w-full h-full object-cover"
+                />
+              ) : (
+                firstName.slice(0, 2).toUpperCase()
+              )}
+            </span>
             <span className="font-label text-label-md text-light-on-surface">{firstName}</span>
-          </div>
+            <span className="material-symbols-outlined text-[15px] text-[#718078]">edit</span>
+          </button>
         </div>
       }
     >
@@ -413,6 +427,17 @@ export const FarmerDashboardPage: React.FC = () => {
           </div>
         </article>
       </section>
+
+      {editProfileOpen && (
+        <ProfileEditModal
+          role="farmer"
+          onClose={() => setEditProfileOpen(false)}
+          onSaved={(updated) => {
+            setFarmerProfile(updated);
+            setLoggedInName(updated.name);
+          }}
+        />
+      )}
 
       {modalOpen && (
         <div

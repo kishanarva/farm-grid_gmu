@@ -1,12 +1,15 @@
 import React, { useState } from 'react';
 import { Link } from 'react-router-dom';
 import { DashboardLayout } from '../components/DashboardLayout';
+import { ProfileEditModal } from '../components/ProfileEditModal';
 import { PRIORITY_QUEUE } from '../data/mockData';
 import {
   getAllBookings,
   getLatestRequestXAI,
+  getRoleProfile,
   getSharedEquipment,
   getSyncedWeather,
+  RoleProfile,
 } from '../utils/session';
 
 export const AdminDashboardPage: React.FC = () => {
@@ -14,6 +17,8 @@ export const AdminDashboardPage: React.FC = () => {
   const [bookings] = useState(() => getAllBookings());
   const [latestRequest] = useState(() => getLatestRequestXAI());
   const [weather] = useState(() => getSyncedWeather());
+  const [adminProfile, setAdminProfile] = useState<RoleProfile>(() => getRoleProfile('admin'));
+  const [editProfileOpen, setEditProfileOpen] = useState(false);
 
   const queueItems = latestRequest ? [latestRequest, ...PRIORITY_QUEUE] : PRIORITY_QUEUE;
   const availableCount = equipment.filter((e) => e.status === 'Available').length;
@@ -27,6 +32,31 @@ export const AdminDashboardPage: React.FC = () => {
           <span className="hidden sm:inline-block px-3 py-1.5 rounded-full bg-[#E9F5EA] text-[#075C35] font-label text-[12px] font-semibold">
             {weather.cityLabel} · {weather.tempC}°C
           </span>
+          <button
+            type="button"
+            onClick={() => setEditProfileOpen(true)}
+            className="inline-flex items-center gap-2 pl-1.5 pr-3 py-1 rounded-full bg-[#F7F9F4] border border-[#E5EAE5] hover:border-[#16834B] transition-colors"
+          >
+            <span className="w-7 h-7 rounded-full bg-[#E9F5EA] text-[#075C35] font-bold text-[11px] flex items-center justify-center overflow-hidden">
+              {adminProfile.avatar ? (
+                <img
+                  src={adminProfile.avatar}
+                  alt={adminProfile.name}
+                  className="w-full h-full object-cover"
+                />
+              ) : (
+                adminProfile.name
+                  .split(' ')
+                  .map((n) => n[0])
+                  .join('')
+                  .slice(0, 2)
+              )}
+            </span>
+            <span className="font-label text-[12px] font-semibold text-[#17251C]">
+              {adminProfile.name}
+            </span>
+            <span className="material-symbols-outlined text-[14px] text-[#718078]">edit</span>
+          </button>
           <Link
             to="/priority-queue"
             className="px-4 py-2 rounded-full bg-[#075C35] text-white font-label text-[13px] font-semibold hover:bg-[#16834B]"
@@ -179,6 +209,14 @@ export const AdminDashboardPage: React.FC = () => {
           </div>
         </article>
       </section>
+
+      {editProfileOpen && (
+        <ProfileEditModal
+          role="admin"
+          onClose={() => setEditProfileOpen(false)}
+          onSaved={(updated) => setAdminProfile(updated)}
+        />
+      )}
     </DashboardLayout>
   );
 };

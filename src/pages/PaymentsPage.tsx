@@ -1,6 +1,6 @@
 import React, { useState } from 'react';
 import { DashboardLayout } from '../components/DashboardLayout';
-import { getLoggedInFarmer } from '../utils/session';
+import { getBookingsForFarmer, getLoggedInFarmer } from '../utils/session';
 
 interface PaymentItem {
   id: string;
@@ -19,7 +19,17 @@ const INITIAL_PAYMENTS: PaymentItem[] = [
 
 export const PaymentsPage: React.FC = () => {
   const [farmerName] = useState(() => getLoggedInFarmer());
-  const [payments, setPayments] = useState<PaymentItem[]>(INITIAL_PAYMENTS);
+  const [payments, setPayments] = useState<PaymentItem[]>(() => {
+    const dynamicBookings = getBookingsForFarmer(getLoggedInFarmer()).map((bk, idx) => ({
+      id: `INV-${2050 + idx}`,
+      equipment: bk.equipmentName,
+      date: bk.dateLabel.split('·')[0].trim(),
+      hours: 4,
+      amount: bk.equipmentName.toLowerCase().includes('harvester') ? 10000 : 3400,
+      status: (bk.status === 'Completed' ? 'Paid' : 'Due') as 'Paid' | 'Due',
+    }));
+    return dynamicBookings.length > 0 ? dynamicBookings : INITIAL_PAYMENTS;
+  });
 
   const markPaid = (id: string) => {
     setPayments((prev) => prev.map((p) => (p.id === id ? { ...p, status: 'Paid' } : p)));

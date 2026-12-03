@@ -29,7 +29,7 @@ export const LandingPage: React.FC = () => {
 
             <div className="flex flex-wrap items-center justify-center gap-3 pt-1">
               <Link
-                to="/farmer-dashboard"
+                to="/auth"
                 className="inline-flex items-center justify-center gap-2.5 pl-6 pr-3 py-2.5 rounded-full bg-[#121413] text-[#FFFFFF] font-label text-[0.86rem] font-semibold shadow-md hover:bg-[#075C35] hover:-translate-y-[1px] transition-all duration-state-change"
               >
                 <span>Get Started</span>

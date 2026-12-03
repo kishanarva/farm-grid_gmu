@@ -88,6 +88,37 @@ export interface WeatherTelemetry {
 
 const WEATHER_KEY = 'farmgrid_synced_weather';
 const LATEST_REQUEST_XAI_KEY = 'farmgrid_latest_request_xai';
+const REQUEST_DRAFT_KEY = 'farmgrid_request_draft';
+
+export interface RequestDraft {
+  resourceType: string;
+  farmerName: string;
+  farmName: string;
+  locationInput: string;
+  standingCrop: string;
+  cropStage: string;
+  targetDate: string;
+  startTime: string;
+  durationHours: number;
+  cropReadiness: string;
+}
+
+export function saveRequestDraft(draft: RequestDraft): void {
+  try {
+    localStorage.setItem(REQUEST_DRAFT_KEY, JSON.stringify(draft));
+  } catch {
+    // ignore storage errors
+  }
+}
+
+export function getRequestDraft(): RequestDraft | null {
+  try {
+    const raw = localStorage.getItem(REQUEST_DRAFT_KEY);
+    return raw ? JSON.parse(raw) : null;
+  } catch {
+    return null;
+  }
+}
 
 export function saveLatestRequestXAI(item: PriorityQueueItem): void {
   try {

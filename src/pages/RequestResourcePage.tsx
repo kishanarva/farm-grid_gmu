@@ -5,8 +5,10 @@ import { EQUIPMENT_LIST, PRIORITY_QUEUE } from '../data/mockData';
 import {
   addFarmerBooking,
   getLoggedInFarmer,
+  getRequestDraft,
   getSyncedWeather,
   saveLatestRequestXAI,
+  saveRequestDraft,
   setLoggedInFarmer,
   setSyncedWeather,
   WeatherTelemetry,
@@ -117,21 +119,40 @@ function computeEndTime(startTime: string, durationHours: number): string {
 }
 
 export const RequestResourcePage: React.FC = () => {
-  const [resourceType, setResourceType] = useState('Tractor');
-  const [farmerName, setFarmerName] = useState(() => getLoggedInFarmer());
-  const [farmName, setFarmName] = useState('Ravi Agro Farms');
-  const [locationInput, setLocationInput] = useState(() =>
-    getSyncedWeather().cityLabel.split(',')[0].toLowerCase()
+  const initialDraft = useMemo(() => getRequestDraft(), []);
+  const [resourceType, setResourceType] = useState(
+    () => initialDraft?.resourceType || 'Tractor'
   );
-  const [standingCrop, setStandingCrop] = useState('Paddy');
-  const [cropStage, setCropStage] = useState('Harvest Ready (Overripe)');
+  const [farmerName, setFarmerName] = useState(
+    () => initialDraft?.farmerName || getLoggedInFarmer()
+  );
+  const [farmName, setFarmName] = useState(
+    () => initialDraft?.farmName || 'Ravi Agro Farms'
+  );
+  const [locationInput, setLocationInput] = useState(
+    () =>
+      initialDraft?.locationInput ||
+      getSyncedWeather().cityLabel.split(',')[0].toLowerCase()
+  );
+  const [standingCrop, setStandingCrop] = useState(
+    () => initialDraft?.standingCrop || 'Paddy'
+  );
+  const [cropStage, setCropStage] = useState(
+    () => initialDraft?.cropStage || 'Harvest Ready (Overripe)'
+  );
   const [weather, setWeather] = useState<WeatherTelemetry>(() => getSyncedWeather());
   const [syncing, setSyncing] = useState(false);
 
-  const [targetDate, setTargetDate] = useState('2026-12-03');
-  const [startTime, setStartTime] = useState('10:00');
-  const [durationHours, setDurationHours] = useState(3);
-  const [cropReadiness, setCropReadiness] = useState('Optimal (19% moisture)');
+  const [targetDate, setTargetDate] = useState(
+    () => initialDraft?.targetDate || '2026-12-03'
+  );
+  const [startTime, setStartTime] = useState(() => initialDraft?.startTime || '10:00');
+  const [durationHours, setDurationHours] = useState(
+    () => initialDraft?.durationHours || 3
+  );
+  const [cropReadiness, setCropReadiness] = useState(
+    () => initialDraft?.cropReadiness || 'Optimal (19% moisture)'
+  );
   const [submitted, setSubmitted] = useState(false);
 
   const endTime = useMemo(
@@ -275,6 +296,18 @@ export const RequestResourcePage: React.FC = () => {
   const handleSubmit = (e: React.FormEvent) => {
     e.preventDefault();
     const cleanName = farmerName.trim() || 'Ramesh Gowda';
+    saveRequestDraft({
+      resourceType,
+      farmerName: cleanName,
+      farmName,
+      locationInput,
+      standingCrop,
+      cropStage,
+      targetDate,
+      startTime,
+      durationHours,
+      cropReadiness,
+    });
     setLoggedInFarmer(cleanName);
     setSyncedWeather(weather);
     addFarmerBooking({

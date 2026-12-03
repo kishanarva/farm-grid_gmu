@@ -104,3 +104,4 @@ npm run preview
 - **Palette:** Primary Dark Green (`#075C35`), Secondary Green (`#16834B`), Bright Accent (`#2FB344`), Light Green Surface (`#E9F5EA`), Canvas (`#F7F9F4`), Hero Tint (`#F2F3ED`), Primary Text (`#17251C`), Muted Text (`#718078`), Border (`#E5EAE5`).
 - **Surfaces:** Fixed full-viewport scenic background with translucent veil and frosted-glass sidebar, topbar, and cards (`backdrop-filter: blur(10px–12px)`).
 - **Animations:** 3D pop-up sidebar navigation hover/active states and `popIn3D` card entrance transitions.
+

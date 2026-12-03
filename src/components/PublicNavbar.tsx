@@ -75,7 +75,7 @@ export const PublicNavbar: React.FC<{ transparent?: boolean }> = ({ transparent 
           </Link>
 
           <Link
-            to="/farmer-dashboard"
+            to="/auth"
             className="inline-flex items-center justify-center gap-2 px-5 py-2 rounded-full bg-[#121413] text-[#FFFFFF] font-label text-[0.84rem] font-semibold hover:bg-[#075C35] hover:-translate-y-[1px] transition-all duration-state-change"
           >
             <span>Get Started</span>

@@ -4,6 +4,7 @@ import { DashboardLayout } from '../components/DashboardLayout';
 import { EQUIPMENT_LIST, FARMER_AVATAR_IMAGE, PADDY_BANNER_IMAGE } from '../data/mockData';
 import {
   getBookingsForFarmer,
+  getLatestRequestXAI,
   getLoggedInFarmer,
   getSyncedWeather,
   setLoggedInFarmer,
@@ -42,6 +43,7 @@ const FARMER_PROFILES = {
 export const FarmerDashboardPage: React.FC = () => {
   const [loggedInName, setLoggedInName] = useState<string>(() => getLoggedInFarmer());
   const [weather] = useState(() => getSyncedWeather());
+  const [latestRequest] = useState(() => getLatestRequestXAI());
   const [modalOpen, setModalOpen] = useState(false);
   const [selectedFarmer, setSelectedFarmer] = useState<keyof typeof FARMER_PROFILES>('ramesh');
 
@@ -297,10 +299,14 @@ export const FarmerDashboardPage: React.FC = () => {
           </div>
           <div>
             <div className="font-title text-title-md text-light-on-surface">
-              Book a harvester soon!
+              {latestRequest
+                ? `${latestRequest.machinery} · Score ${latestRequest.score}/100`
+                : 'Book a harvester soon!'}
             </div>
             <p className="text-body-md text-light-on-surface-variant mt-1">
-              High demand expected in your region this week before rainfall.
+              {latestRequest
+                ? `${latestRequest.cropStage} in ${latestRequest.village} — Rank #${latestRequest.rank}.`
+                : `Weather in ${weather.cityLabel}: ${weather.tempC}°C (${weather.condition}).`}
             </p>
           </div>
           <Link

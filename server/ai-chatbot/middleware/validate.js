@@ -58,6 +58,7 @@ export function createChatValidator({
       .max(3, 'Maximum of 3 attachments per message.')
       .optional()
       .default([]),
+    farmContext: z.any().optional(),
   });
 
   return function validateChatRequest(req, _res, next) {
@@ -72,7 +73,7 @@ export function createChatValidator({
       );
     }
 
-    const { conversationId, voiceMode, messages, attachments } = parsed.data;
+    const { conversationId, voiceMode, messages, attachments, farmContext } = parsed.data;
 
     const normalized = messages
       .map((item, idx) => ({
@@ -122,6 +123,7 @@ export function createChatValidator({
       voiceMode,
       messages: windowedMessages,
       attachments,
+      farmContext: farmContext || null,
     };
 
     return next();

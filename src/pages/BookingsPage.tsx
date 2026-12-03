@@ -1,11 +1,18 @@
-import React, { useState } from 'react';
+import React, { useEffect, useState } from 'react';
 import { Link } from 'react-router-dom';
 import { DashboardLayout } from '../components/DashboardLayout';
 import { getBookingsForFarmer, getLoggedInFarmer } from '../utils/session';
 
 export const BookingsPage: React.FC = () => {
   const [farmerName] = useState(() => getLoggedInFarmer());
+  const [, setRefreshTick] = useState(0);
   const bookings = getBookingsForFarmer(farmerName);
+
+  useEffect(() => {
+    const handleSync = () => setRefreshTick((n) => n + 1);
+    window.addEventListener('farmgrid:data-updated', handleSync);
+    return () => window.removeEventListener('farmgrid:data-updated', handleSync);
+  }, []);
 
   return (
     <DashboardLayout
@@ -78,11 +85,10 @@ export const BookingsPage: React.FC = () => {
                     <td className="py-3.5 px-4 tabular-nums">{bk.dateLabel}</td>
                     <td className="py-3.5 px-4">
                       <span
-                        className={`px-3 py-1 rounded-full font-label text-label-sm ${
-                          bk.status === 'Pending'
+                        className={`px-3 py-1 rounded-full font-label text-label-sm ${bk.status === 'Pending'
                             ? 'bg-warning-container text-on-warning-container'
                             : 'bg-success-container text-on-success-container'
-                        }`}
+                          }`}
                       >
                         {bk.status}
                       </span>

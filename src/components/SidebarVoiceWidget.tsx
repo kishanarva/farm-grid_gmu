@@ -1,5 +1,13 @@
 import React, { useCallback, useEffect, useRef, useState } from 'react';
 import { useLanguage } from '../i18n/LanguageContext';
+import {
+  addFarmerBooking,
+  getBookingsForFarmer,
+  getLoggedInFarmer,
+  getSharedEquipment,
+  getSyncedWeather,
+  setEquipmentStatus,
+} from '../utils/session';
 
 interface VoiceTurn {
   role: 'user' | 'assistant';
@@ -69,12 +77,75 @@ function getSpeechCtor(): (new () => SpeechRecognitionLike) | null {
 
 function stripMarkdown(raw: string): string {
   return raw
+    .replace(/\[\[BOOK_EQUIPMENT:[^\]]*\]\]?/g, '')
     .replace(/```[\s\S]*?```/g, ' ')
     .replace(/`([^`]+)`/g, '$1')
     .replace(/[*_~#>]+/g, '')
     .replace(/\[([^\]]+)\]\([^)]+\)/g, '$1')
     .replace(/\s+/g, ' ')
     .trim();
+}
+
+function cleanDisplayReply(raw: string): string {
+  return raw
+    .replace(/\[\[BOOK_EQUIPMENT:[^\]]*\]\]/g, '')
+    .replace(/\[\[BOOK_EQUIPMENT:[^\]]*$/g, '')
+    .trim();
+}
+
+function formatVoiceBookingDate(dateStr: string, timeStr: string): string {
+  const cleanDate = dateStr.trim();
+  const cleanTime = timeStr.trim() || '09:00 AM';
+  if (!cleanDate || /^tomorrow$/i.test(cleanDate)) {
+    const d = new Date(Date.now() + 86400000);
+    const formatted = d.toLocaleDateString('en-US', {
+      month: 'short',
+      day: '2-digit',
+      year: 'numeric',
+    });
+    return `${formatted} · ${cleanTime}`;
+  }
+  const parsed = new Date(cleanDate);
+  if (!Number.isNaN(parsed.getTime())) {
+    const formatted = parsed.toLocaleDateString('en-US', {
+      month: 'short',
+      day: '2-digit',
+      year: 'numeric',
+    });
+    return `${formatted} · ${cleanTime}`;
+  }
+  return `${cleanDate} · ${cleanTime}`;
+}
+
+function executeVoiceBookingTag(replyText: string): string | null {
+  const match = replyText.match(/\[\[BOOK_EQUIPMENT:([^|\]]+)\|?([^|\]]*)\|?([^\]]*)\]\]/);
+  if (!match) return null;
+
+  const targetId = match[1].trim();
+  const datePart = match[2] || 'Tomorrow';
+  const timePart = match[3] || '09:00 AM';
+
+  const equipment = getSharedEquipment();
+  const chosen =
+    equipment.find((e) => e.id === targetId && e.status === 'Available') ||
+    equipment.find((e) => e.id === targetId) ||
+    equipment.find((e) => e.category === 'tractor' && e.status === 'Available');
+
+  if (!chosen) return null;
+
+  const farmerName = getLoggedInFarmer();
+  const dateLabel = formatVoiceBookingDate(datePart, timePart);
+  addFarmerBooking({
+    id: `bk-${Date.now()}`,
+    farmerName,
+    equipmentName: chosen.name,
+    image: chosen.image,
+    dateLabel,
+    status: 'Confirmed',
+  });
+  setEquipmentStatus(chosen.id, 'Booked Today');
+  window.dispatchEvent(new CustomEvent('farmgrid:data-updated'));
+  return `${chosen.name} (${dateLabel})`;
 }
 
 function parseSseFrame(rawFrame: string): { event: string; data: { text?: string; message?: string } } | null {
@@ -109,6 +180,7 @@ export const SidebarVoiceWidget: React.FC = () => {
   const [autoSpeak, setAutoSpeak] = useState(true);
   const [inputValue, setInputValue] = useState('');
   const [turns, setTurns] = useState<VoiceTurn[]>([]);
+  const [bookedBadge, setBookedBadge] = useState('');
   const [error, setError] = useState('');
 
   const recognitionRef = useRef<SpeechRecognitionLike | null>(null);
@@ -157,8 +229,26 @@ export const SidebarVoiceWidget: React.FC = () => {
       if (!text || isLoading) return;
 
       setError('');
+      setBookedBadge('');
       setInputValue('');
       stopSpeaking();
+
+      const farmerName = getLoggedInFarmer();
+      const equipmentList = getSharedEquipment().map((e) => ({
+        id: e.id,
+        name: e.name,
+        category: e.category,
+        pricePerHour: e.pricePerHour,
+        distanceKm: e.distanceKm,
+        owner: e.owner,
+        status: e.status,
+      }));
+      const myBookings = getBookingsForFarmer(farmerName).map((b) => ({
+        equipmentName: b.equipmentName,
+        dateLabel: b.dateLabel,
+        status: b.status,
+      }));
+      const weather = getSyncedWeather();
 
       const nextHistory: VoiceTurn[] = [...turnsRef.current, { role: 'user', content: text }];
       setTurns([...nextHistory, { role: 'assistant', content: '' }]);
@@ -181,6 +271,12 @@ export const SidebarVoiceWidget: React.FC = () => {
             conversationId: convIdRef.current,
             voiceMode: true,
             messages: nextHistory,
+            farmContext: {
+              farmerName,
+              equipmentList,
+              myBookings,
+              weather,
+            },
           }),
           signal: controller.signal,
         });
@@ -228,7 +324,13 @@ export const SidebarVoiceWidget: React.FC = () => {
         }
 
         if (fullReply.trim()) {
-          speakText(fullReply);
+          const bookedLabel = executeVoiceBookingTag(fullReply);
+          if (bookedLabel) {
+            setBookedBadge(`Booked: ${bookedLabel}`);
+          }
+          const visibleReply = cleanDisplayReply(fullReply);
+          setTurns([...nextHistory, { role: 'assistant', content: visibleReply }]);
+          speakText(visibleReply);
         }
       } catch (err) {
         if ((err as Error)?.name !== 'AbortError') {
@@ -577,7 +679,13 @@ export const SidebarVoiceWidget: React.FC = () => {
           )}
           {latestAi && (
             <div className="text-[#526058]">
-              {latestAi.content ? stripMarkdown(latestAi.content) : 'Thinking...'}
+              {latestAi.content ? stripMarkdown(cleanDisplayReply(latestAi.content)) : 'Thinking...'}
+            </div>
+          )}
+          {bookedBadge && (
+            <div className="mt-1 inline-flex items-center gap-1 rounded-full bg-[#E9F5EA] px-2 py-0.5 text-[10.5px] font-semibold text-[#075C35]">
+              <span className="material-symbols-outlined text-[13px]">check_circle</span>
+              <span>{bookedBadge}</span>
             </div>
           )}
         </div>

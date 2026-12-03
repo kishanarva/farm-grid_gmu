@@ -1,4 +1,4 @@
-import React, { useState } from 'react';
+import React, { useEffect, useState } from 'react';
 import { Link } from 'react-router-dom';
 import { DashboardLayout } from '../components/DashboardLayout';
 import { ProfileEditModal } from '../components/ProfileEditModal';
@@ -51,9 +51,19 @@ export const FarmerDashboardPage: React.FC = () => {
   const [editProfileOpen, setEditProfileOpen] = useState(false);
   const [weather] = useState(() => getSyncedWeather());
   const [latestRequest] = useState(() => getLatestRequestXAI());
-  const [nearbyEquipment] = useState(() => getSharedEquipment().slice(0, 9));
+  const [nearbyEquipment, setNearbyEquipment] = useState(() => getSharedEquipment().slice(0, 9));
+  const [, setRefreshTick] = useState(0);
   const [modalOpen, setModalOpen] = useState(false);
   const [selectedFarmer, setSelectedFarmer] = useState<keyof typeof FARMER_PROFILES>('ramesh');
+
+  useEffect(() => {
+    const handleSync = () => {
+      setNearbyEquipment(getSharedEquipment().slice(0, 9));
+      setRefreshTick((n) => n + 1);
+    };
+    window.addEventListener('farmgrid:data-updated', handleSync);
+    return () => window.removeEventListener('farmgrid:data-updated', handleSync);
+  }, []);
 
   const firstName = loggedInName.split(' ')[0] || 'Farmer';
   const farmerBookings = getBookingsForFarmer(loggedInName);

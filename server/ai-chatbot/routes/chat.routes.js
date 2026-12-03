@@ -2,6 +2,7 @@ import { Router } from 'express';
 import { buildSystemPrompt } from '../services/systemPrompt.js';
 import { createChatValidator } from '../middleware/validate.js';
 import { AppError } from '../middleware/errorHandler.js';
+import { supabasePublic } from '../../lib/supabase.mjs';
 
 function writeSseEvent(res, event, data) {
   if (res.writableEnded || res.destroyed) return;
@@ -29,7 +30,7 @@ export function createChatRouter({
   middlewares.push(validateChatRequest);
 
   router.post('/', ...middlewares, async (req, res, next) => {
-    const { conversationId, voiceMode, messages, attachments } = req.validatedChat;
+    const { conversationId, voiceMode, messages, attachments, farmContext } = req.validatedChat;
     const providerInfo = provider.getInfo();
 
     // Check configuration before opening SSE stream if unconfigured
@@ -70,8 +71,47 @@ export function createChatRouter({
       res.flushHeaders();
     }
 
+    let resolvedFarmContext = farmContext;
+    if (!resolvedFarmContext || !Array.isArray(resolvedFarmContext.equipmentList)) {
+      try {
+        const [{ data: eqRows }, { data: bkRows }] = await Promise.all([
+          supabasePublic
+            .from('equipment')
+            .select('id, name, category, price_per_hour, distance_km, owner, status')
+            .limit(20),
+          supabasePublic
+            .from('bookings')
+            .select('equipment_name, date_label, status')
+            .order('created_at', { ascending: false })
+            .limit(10),
+        ]);
+        resolvedFarmContext = {
+          ...(resolvedFarmContext || {}),
+          equipmentList: (eqRows || []).map((row) => ({
+            id: row.id,
+            name: row.name,
+            category: row.category,
+            pricePerHour: row.price_per_hour,
+            distanceKm: row.distance_km,
+            owner: row.owner,
+            status: row.status,
+          })),
+          myBookings: (bkRows || []).map((row) => ({
+            equipmentName: row.equipment_name,
+            dateLabel: row.date_label,
+            status: row.status,
+          })),
+        };
+      } catch {
+        // Proceed with client context or empty fallback
+      }
+    }
+
     const latestUserMessage = messages[messages.length - 1]?.content || '';
-    const systemPrompt = buildSystemPrompt(latestUserMessage, { voiceMode });
+    const systemPrompt = buildSystemPrompt(latestUserMessage, {
+      voiceMode,
+      farmContext: resolvedFarmContext,
+    });
 
     try {
       for await (const event of provider.streamChat({

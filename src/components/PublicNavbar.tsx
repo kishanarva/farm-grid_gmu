@@ -1,11 +1,21 @@
 import React from 'react';
-import { Link, useLocation } from 'react-router-dom';
+import { Link, useLocation, useNavigate } from 'react-router-dom';
 import { useLanguage } from '../i18n/LanguageContext';
 import { LanguageSwitcher } from './LanguageSwitcher';
 
 export const PublicNavbar: React.FC<{ transparent?: boolean }> = ({ transparent = false }) => {
   const location = useLocation();
+  const navigate = useNavigate();
   const { t } = useLanguage();
+
+  const handleKeyFeaturesClick = (e: React.MouseEvent<HTMLAnchorElement>) => {
+    e.preventDefault();
+    if (location.pathname === '/') {
+      document.getElementById('key-features')?.scrollIntoView({ behavior: 'smooth' });
+    } else {
+      navigate('/#key-features');
+    }
+  };
 
   return (
     <header
@@ -32,13 +42,24 @@ export const PublicNavbar: React.FC<{ transparent?: boolean }> = ({ transparent 
           <Link
             to="/"
             className={`py-1 font-label text-[0.84rem] font-semibold transition-colors ${
-              location.pathname === '/'
+              location.pathname === '/' && location.hash !== '#key-features'
                 ? 'text-[#075C35]'
                 : 'text-[#718078] hover:text-[#075C35]'
             }`}
           >
             {t('navHome')}
           </Link>
+          <a
+            href="/#key-features"
+            onClick={handleKeyFeaturesClick}
+            className={`py-1 font-label text-[0.84rem] font-semibold transition-colors ${
+              location.hash === '#key-features'
+                ? 'text-[#075C35]'
+                : 'text-[#718078] hover:text-[#075C35]'
+            }`}
+          >
+            Key Features
+          </a>
           <Link
             to="/equipment"
             className={`py-1 font-label text-[0.84rem] font-semibold transition-colors ${

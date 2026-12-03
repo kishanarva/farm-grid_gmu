@@ -104,10 +104,10 @@ export const SidebarVoiceFloatingPanel: React.FC<{ dock?: 'sidebar' | 'bottom-ri
   const aiText = latestAi?.content || '';
   const isAskingEmail = Boolean(
     aiText &&
-      !/say or type your password|enter your password/i.test(aiText) &&
-      /what is your registered email|registered email address|enter your email|ईमेल|ಇಮೇಲ್|மின்னஞ்சல்|ఇమెయిల్|ഇമെയിൽ/i.test(
+      !/say or type your password|enter your password|your password to sign in|signing you in|welcome back/i.test(
         aiText
-      )
+      ) &&
+      /\b(e-?mail(?:\s*id|\s*address)?)\b|ईमेल|ಇಮೇಲ್|மின்னஞ்சல்|ఇమెయిల్|ഇമെയിൽ/i.test(aiText)
   );
   const isAskingPassword = Boolean(
     aiText &&
@@ -277,8 +277,29 @@ export const SidebarVoiceFloatingPanel: React.FC<{ dock?: 'sidebar' | 'bottom-ri
       </div>
 
       {isAskingEmail && (
-        <div className="mx-4 mb-1.5 text-[11px] text-[#075C35] bg-[#E9F5EA] rounded-xl px-3 py-1.5 leading-snug">
-          Tip: Say e.g. &ldquo;yourname at gmail dot com&rdquo; or type your email below.
+        <div className="mx-4 mb-1.5 flex flex-col gap-1.5">
+          <div className="text-[11px] text-[#075C35] bg-[#E9F5EA] rounded-xl px-3 py-1.5 leading-snug">
+            Tip: Say e.g. &ldquo;name at gmail dot com&rdquo; or use quick symbols below.
+          </div>
+          <div className="flex flex-wrap items-center gap-1.5">
+            {['@', '.', '@gmail.com', '@farmgrid.coop'].map((token) => (
+              <button
+                key={token}
+                type="button"
+                onClick={() => {
+                  const cleanCurrent = inputValue.trim().replace(/@+$/, '');
+                  const nextVal = token.startsWith('@') && token.length > 1
+                    ? `${cleanCurrent.split('@')[0]}${token}`
+                    : `${inputValue.trim()}${token}`;
+                  setInputValue(nextVal);
+                  inputRef.current?.focus();
+                }}
+                className="px-2.5 py-0.5 rounded-full bg-white border border-[#16834B]/30 text-[11px] font-semibold text-[#075C35] hover:bg-[#E9F5EA] transition-colors"
+              >
+                {token}
+              </button>
+            ))}
+          </div>
         </div>
       )}
 

@@ -464,8 +464,11 @@ interface VoiceLoginPayload {
 }
 
 function isEmailPromptText(text = ''): boolean {
-  if (/say or type your password|enter your password/i.test(text)) return false;
-  return /what is your registered email|registered email address|enter your email|ईमेल|ಇಮೇಲ್|மின்னஞ்சல்|ఇమెయిల్|ഇമെയിൽ/i.test(
+  if (!text) return false;
+  if (/say or type your password|enter your password|your password to sign in|signing you in|welcome back/i.test(text)) {
+    return false;
+  }
+  return /\b(e-?mail(?:\s*id|\s*address)?)\b|ईमेल|ಇಮೇಲ್|மின்னஞ்சல்|ఇమెయిల్|ഇമെയിൽ/i.test(
     text
   );
 }
@@ -482,8 +485,11 @@ const VALID_EMAIL_REGEX = /^[^\s@]+@[^\s@]+\.[a-z]{2,}$/i;
 function normalizeSpokenEmail(raw: string): string {
   let cleaned = raw
     .trim()
-    .replace(/^(?:my\s+)?(?:registered\s+)?(?:e-?mail(?:\s+id|\s+address)?\s*(?:is|:)|it\s+is|its|use)\s+/i, '')
-    .replace(/[.,;!?]+$/g, '')
+    .replace(
+      /^(?:my\s+)?(?:registered\s+)?(?:e-?mail(?:\s+id|\s+address)?\s*(?:is|:)|it\s+is|its|it's|use|enter)\s+/i,
+      ''
+    )
+    .replace(/[,;!?]+$/g, '')
     .trim();
 
   if (VALID_EMAIL_REGEX.test(cleaned)) {
@@ -491,21 +497,33 @@ function normalizeSpokenEmail(raw: string): string {
   }
 
   cleaned = cleaned
-    .replace(/\s*(?:at\s+the\s+rate\s+(?:of\s+)?|attherate|at\s+sign|ऐट|ಅಟ್)\s*/gi, '@')
-    .replace(/\s+at\s+/gi, '@')
-    .replace(/\bat(?=(?:gmail|yahoo|outlook|hotmail|icloud|proton|ymail|farmgrid|rediff))/gi, '@')
+    // Normalize @ variants (with or without surrounding spaces, including common STT mishearings like "add" before domains)
+    .replace(/\s*(?:at\s+the\s+rate\s+(?:of\s+)?|@\s*the\s*rate(?:\s+of)?|at\s+rate|attherate|at\s+sign|ऐट|ಅಟ್)\s*/gi, '@')
+    .replace(/\s+(?:at|add)\s+/gi, '@')
+    .replace(/(?:at|add)(?=(?:g\s*mail|yahoo|outlook|hotmail|icloud|proton|ymail|farm\s*grid|rediff|live|msn))/gi, '@')
+    // Normalize dot/period variants (including glued "dotcom", "dotin", "dotcoop")
     .replace(/\s*(?:dot|point|period|डॉट|ಡಾಟ್)\s*/gi, '.')
-    .replace(/\bdot(?=(?:com|in|co|org|net|coop|edu|gov)\b)/gi, '.')
+    .replace(/dot(?=(?:com|in|co|org|net|coop|edu|gov)\b)/gi, '.')
+    // Common STT mishearing "not com" / "that com" -> ".com"
+    .replace(/\s+(?:not|that)\s+(?=(?:com|in|co|org|net|coop)\b)/gi, '.')
+    // Other email symbols
     .replace(/\s*(?:underscore|under\s+score)\s*/gi, '_')
     .replace(/\s*(?:hyphen|dash|minus)\s*/gi, '-')
-    .replace(/\b(?:g\s+mail|gee\s+mail|jee\s+mail)\b/gi, 'gmail')
+    // Spaced provider names
+    .replace(/\b(?:g\s+mail|gee\s+mail|jee\s+mail|g-mail)\b/gi, 'gmail')
     .replace(/\bfarm\s+grid\b/gi, 'farmgrid')
     .replace(/\bhot\s+mail\b/gi, 'hotmail')
     .replace(/\by\s+mail\b/gi, 'ymail')
+    // Normalize spaces around @ and .
     .replace(/\s*@\s*/g, '@')
     .replace(/\s*\.\s*/g, '.')
-    .replace(/@([a-z0-9-]+?)(com|in|org|net|coop)$/i, '@$1.$2')
+    // Insert missing dot before common TLDs after domain (e.g. "@gmail com" or "@gmailcom" -> "@gmail.com")
+    .replace(/@([a-z0-9-]+?)\s*(co)\s*\.?\s*(in|uk)\b/gi, '@$1.$2.$3')
+    .replace(/@([a-z0-9-]+?)\s*(com|in|org|net|coop|edu|gov)\b/gi, '@$1.$2')
+    // Collapse multiple dots (e.g. ".." -> ".") and remove spaces
     .replace(/\s+/g, '')
+    .replace(/\.{2,}/g, '.')
+    .replace(/@\.+/g, '@')
     .replace(/^[.,;]+|[.,;]+$/g, '')
     .toLowerCase();
 
@@ -1554,7 +1572,7 @@ export const SidebarVoiceProvider: React.FC<{ children: React.ReactNode }> = ({ 
       recognition.lang = isAskingEmail || isAskingPassword ? 'en-IN' : speechCode;
       recognition.interimResults = true;
       recognition.continuous = false;
-      recognition.maxAlternatives = 1;
+      recognition.maxAlternatives = isAskingEmail ? 3 : 1;
 
       let committed = '';
       let interim = '';
@@ -1567,11 +1585,20 @@ export const SidebarVoiceProvider: React.FC<{ children: React.ReactNode }> = ({ 
         interim = '';
         for (let i = ev.resultIndex; i < ev.results.length; i += 1) {
           const r = ev.results[i];
-          const text = r[0]?.transcript || '';
+          let chosenAlt = r[0]?.transcript || '';
+          if (isAskingEmail && r.length > 1) {
+            for (let a = 0; a < r.length; a += 1) {
+              const cand = r[a]?.transcript || '';
+              if (VALID_EMAIL_REGEX.test(normalizeSpokenEmail(cand))) {
+                chosenAlt = cand;
+                break;
+              }
+            }
+          }
           if (r.isFinal) {
-            committed = `${committed} ${text}`.trim();
+            committed = `${committed} ${chosenAlt}`.trim();
           } else {
-            interim = `${interim} ${text}`.trim();
+            interim = `${interim} ${chosenAlt}`.trim();
           }
         }
         const combined = `${committed} ${interim}`.trim();
@@ -1593,7 +1620,7 @@ export const SidebarVoiceProvider: React.FC<{ children: React.ReactNode }> = ({ 
         setIsListening(false);
         recognitionRef.current = null;
         if (cancelledRef.current) return;
-        const output = (committed || interim).trim();
+        const output = `${committed} ${interim}`.trim();
         if (!output) return;
 
         if (isAskingEmail) {
@@ -1603,7 +1630,7 @@ export const SidebarVoiceProvider: React.FC<{ children: React.ReactNode }> = ({ 
           } else {
             setInputValue(normalized);
             setError(
-              'Check your email address below (e.g. name@gmail.com) and press Send, or tap mic to say it again.'
+              'Check your email address below (tap @ or . if needed) and press Send, or tap mic to say it again.'
             );
           }
           return;

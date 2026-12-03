@@ -614,11 +614,101 @@ function normalizeVoiceCommandText(raw: string): string {
   );
 }
 
+function isWeatherQueryText(raw: string): boolean {
+  return /\b(weather|temperature|temp|rain|raining|forecast|humidity|wind|climate)\b/i.test(raw);
+}
+
+function extractWeatherCity(raw: string): string {
+  const m1 = raw.match(/\b(?:weather|temperature|forecast|climate|rain)\s+(?:in|at|for|of|near)\s+([a-zA-Z\s]{2,32})/i);
+  if (m1?.[1]) {
+    return m1[1].replace(/\b(today|tomorrow|now|right now|please)\b/gi, '').trim();
+  }
+  const m2 = raw.match(/^([a-zA-Z\s]{2,24})\s+(?:weather|temperature|forecast)\b/i);
+  if (m2?.[1] && !/^(what|whats|what's|how|hows|how's|tell|check|current|today|todays)$/i.test(m2[1].trim())) {
+    return m2[1].trim();
+  }
+  return '';
+}
+
+async function fetchLiveWeatherForVoice(
+  cityHint: string,
+  currentWeather: WeatherTelemetry
+): Promise<WeatherTelemetry> {
+  const queryCity = (cityHint || currentWeather.cityLabel.split(',')[0] || 'Mandya').trim();
+  const key = queryCity.toLowerCase();
+  if (PRESET_WEATHER[key] && !cityHint) {
+    return currentWeather;
+  }
+
+  try {
+    const geoRes = await fetch(
+      `https://geocoding-api.open-meteo.com/v1/search?name=${encodeURIComponent(
+        queryCity
+      )}&count=1&language=en&format=json`
+    );
+    const geoData = await geoRes.json();
+    const place = geoData?.results?.[0];
+    if (!place) throw new Error('City not found');
+
+    const wxRes = await fetch(
+      `https://api.open-meteo.com/v1/forecast?latitude=${place.latitude}&longitude=${place.longitude}&current=temperature_2m,relative_humidity_2m,wind_speed_10m,precipitation_probability&hourly=precipitation_probability&forecast_days=2`
+    );
+    const wxData = await wxRes.json();
+    const tempC = Math.round(wxData?.current?.temperature_2m ?? currentWeather.tempC);
+    const humidity = Math.round(wxData?.current?.relative_humidity_2m ?? currentWeather.humidity);
+    const windKmh = Number((wxData?.current?.wind_speed_10m ?? currentWeather.windKmh).toFixed(1));
+    const hourlyProbs: number[] = wxData?.hourly?.precipitation_probability ?? [0];
+    const maxRain = Math.max(...hourlyProbs.slice(0, 48), 0);
+    const isHigh = maxRain >= 65;
+    const isMod = maxRain >= 30 && maxRain < 65;
+
+    const updated: WeatherTelemetry = {
+      cityLabel: `${place.name}${place.admin1 ? ', ' + place.admin1 : ''}`.toUpperCase(),
+      tempC,
+      condition: isHigh ? 'Rain Expected' : isMod ? 'Partly Cloudy' : 'Clear',
+      rainProb: maxRain,
+      humidity,
+      windKmh,
+      status: isHigh ? 'HIGH RISK' : isMod ? 'MODERATE' : 'OPTIMAL',
+      criticality: isHigh ? 'CRITICAL' : 'MANAGEABLE',
+      decision: isHigh
+        ? `High precipitation (${maxRain}%) forecast within 48h. Priority harvest dispatch recommended.`
+        : isMod
+        ? `Moderate rain chance (${maxRain}%). Morning slot advised.`
+        : 'Weather conditions analysed. Clear dry window ideal for field operations.',
+      rainWindow: maxRain >= 30 ? `Within 48h (${maxRain}% prob)` : 'N/A',
+      weatherBonus: isHigh ? 25 : isMod ? 12 : 0,
+    };
+    setSyncedWeather(updated);
+    return updated;
+  } catch {
+    if (PRESET_WEATHER[key]) {
+      setSyncedWeather(PRESET_WEATHER[key]);
+      return PRESET_WEATHER[key];
+    }
+    return currentWeather;
+  }
+}
+
+function formatWeatherVoiceReply(w: WeatherTelemetry): string {
+  return `Weather in ${w.cityLabel}: ${w.tempC}°C, ${w.condition}, ${w.rainProb}% rain probability (${w.status}), humidity ${w.humidity}%, wind ${w.windKmh} km/h. ${w.decision}`;
+}
+
+function isSideQuestionOrCommand(msg: string): boolean {
+  return (
+    isWeatherQueryText(msg) ||
+    /\b(cancel|abort|stop booking|stop login|exit|quit|reset|start over|never mind|forget it|open bookings|show bookings|what tractors)\b/i.test(
+      msg
+    )
+  );
+}
+
 function generateLocalVoiceReply(
   history: VoiceTurn[],
   ctx: {
     isPublicHome: boolean;
     farmerName: string;
+    weather: WeatherTelemetry;
     equipmentList: { id: string; name: string; category: string; pricePerHour: number; owner: string; status: string }[];
     myBookings: { equipmentName: string; dateLabel: string; status: string }[];
   }
@@ -658,6 +748,26 @@ function generateLocalVoiceReply(
     if (/\bdashboard\b/i.test(lower) && !ctx.isPublicHome) {
       return `Opening your Farmer Dashboard now.\n[[NAVIGATE:/farmer-dashboard]]`;
     }
+  }
+
+  // 0c. Live Weather Query (works anytime, even mid-booking!)
+  if (isWeatherQueryText(latestRaw)) {
+    const weatherReply = formatWeatherVoiceReply(ctx.weather);
+    const prevAssistant = [...history]
+      .reverse()
+      .find((m) => m.role === 'assistant')?.content;
+    if (
+      prevAssistant &&
+      /what is your farm name|village or city|which crop|crop stage|which date|start time|how many hours|crop readiness|registered email address/i.test(
+        prevAssistant
+      )
+    ) {
+      const qMatch = prevAssistant.match(/[^.!?\n]*\?$/);
+      if (qMatch?.[0]) {
+        return `${weatherReply} Now, ${qMatch[0].trim()}`;
+      }
+    }
+    return weatherReply;
   }
 
   // Slice history only after the last completed, failed, or cancelled workflow
@@ -763,7 +873,8 @@ function generateLocalVoiceReply(
         if (
           activeSlice[i].role === 'user' &&
           activeSlice[i - 1].role === 'assistant' &&
-          re.test(activeSlice[i - 1].content)
+          re.test(activeSlice[i - 1].content) &&
+          !isSideQuestionOrCommand(activeSlice[i].content)
         ) {
           return activeSlice[i].content.trim();
         }
@@ -1135,7 +1246,11 @@ export const SidebarVoiceProvider: React.FC<{ children: React.ReactNode }> = ({ 
         dateLabel: b.dateLabel,
         status: b.status,
       }));
-      const weather = getSyncedWeather();
+      let weather = getSyncedWeather();
+      if (isWeatherQueryText(text)) {
+        const cityHint = extractWeatherCity(text);
+        weather = await fetchLiveWeatherForVoice(cityHint, weather);
+      }
 
       const nextHistory: VoiceTurn[] = [
         ...turnsRef.current,
@@ -1195,6 +1310,7 @@ export const SidebarVoiceProvider: React.FC<{ children: React.ReactNode }> = ({ 
             fullReply = generateLocalVoiceReply(nextHistory, {
               isPublicHome,
               farmerName,
+              weather,
               equipmentList,
               myBookings,
             });

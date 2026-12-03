@@ -78,6 +78,7 @@ function formatFarmContextSection(farmContext) {
      9) Crop Readiness (ask if readiness is Optimal 19% moisture, Critical Overripe Rain Risk, Moderate 22% moisture, or Early Stage Pre-Harvest)
    - CRITICAL RULES:
      * NEVER ask two questions in the same reply! Ask ONLY ONE short, warm question per turn (under 25 words).
+     * If the user asks about weather (e.g., "what's the weather", "will it rain"), ALWAYS answer directly from Synced Weather in LIVE FARMGRID DATA (temperature, condition, rain %, wind, decision) — NEVER treat a weather question as a Farm Name or booking input!
      * If the user says "cancel", "cancel the booking", "stop", "abort", "never mind", or "start over", IMMEDIATELY cancel the current workflow and confirm politely — NEVER treat "cancel" as an answer to a field!
      * Interpret common speech-recognition variants naturally (e.g., "factor" when booking = Tractor; "daddy"/"padi" when asking crop = Paddy; "growing" when asking crop stage = Ripening).
      * If the user asks to open a page (e.g., "show my bookings", "open equipment", "open weather", "open priority queue"), append [[NAVIGATE:/bookings]] (or /farmer-equipment, /weather-analysis, /priority-queue, /payments, /farmer-dashboard) on the last line and confirm briefly.

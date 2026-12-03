@@ -1,9 +1,9 @@
 import React, { useState } from 'react';
 import { Link } from 'react-router-dom';
 import { EQUIPMENT_LIST, EquipmentItem } from '../data/mockData';
-import { addRegisteredEquipment, getSharedEquipment, setEquipmentStatus } from '../utils/session';
+import { addRegisteredEquipment, getAllBookings, getSharedEquipment, setEquipmentStatus } from '../utils/session';
 
-type OwnerTab = 'fleet' | 'register' | 'revenue' | 'reviews' | 'status';
+type OwnerTab = 'fleet' | 'register' | 'revenue' | 'history' | 'reviews' | 'status';
 
 interface OwnerVehicle {
   id: string;
@@ -30,8 +30,78 @@ const OWNER_TABS: { id: OwnerTab; icon: string; label: string }[] = [
   { id: 'fleet', icon: 'dashboard', label: 'Fleet Dashboard' },
   { id: 'register', icon: 'add_circle', label: 'Register Machinery' },
   { id: 'revenue', icon: 'payments', label: 'Total Revenue' },
+  { id: 'history', icon: 'history', label: 'Vehicle Used History' },
   { id: 'reviews', icon: 'star', label: 'Review and Feedback' },
   { id: 'status', icon: 'local_shipping', label: 'Status of Vehicle' },
+];
+
+interface VehicleUsageRecord {
+  id: string;
+  vehicleName: string;
+  regNo: string;
+  farmerName: string;
+  location: string;
+  cropWork: string;
+  dateSlot: string;
+  hoursUsed: number;
+  amount: number;
+  paymentStatus: 'Paid' | 'Pending';
+  paymentRef: string;
+}
+
+const BASE_USAGE_HISTORY: VehicleUsageRecord[] = [
+  {
+    id: 'USE-901',
+    vehicleName: 'Combine Harvester X9',
+    regNo: 'KA-11-AG-1042',
+    farmerName: 'Ramesh Gowda',
+    location: 'Mandya North',
+    cropWork: 'Paddy Harvesting (12.5 ac)',
+    dateSlot: 'Dec 03, 2026 · 06:00 AM – 12:00 PM',
+    hoursUsed: 6,
+    amount: 15000,
+    paymentStatus: 'Paid',
+    paymentRef: 'UPI-FG884120',
+  },
+  {
+    id: 'USE-902',
+    vehicleName: 'Mahindra 575 DI Tractor',
+    regNo: 'KA-11-AG-1040',
+    farmerName: 'Lakshmi Devi',
+    location: 'Srirangapatna',
+    cropWork: 'Sugarcane Haulage (8.0 ac)',
+    dateSlot: 'Dec 01, 2026 · 09:00 AM – 01:00 PM',
+    hoursUsed: 4,
+    amount: 3400,
+    paymentStatus: 'Paid',
+    paymentRef: 'UPI-FG883905',
+  },
+  {
+    id: 'USE-903',
+    vehicleName: 'Swaraj 744 FE Tractor',
+    regNo: 'KA-11-AG-1041',
+    farmerName: 'Suresh Kulkarni',
+    location: 'Maddur',
+    cropWork: 'Maize Sowing (6.2 ac)',
+    dateSlot: 'Nov 29, 2026 · 02:00 PM – 06:00 PM',
+    hoursUsed: 4,
+    amount: 3200,
+    paymentStatus: 'Pending',
+    paymentRef: 'Escrow Pending',
+  },
+  {
+    id: 'USE-904',
+    vehicleName: 'Shaktiman 6ft Rotavator',
+    regNo: 'KA-11-AG-1043',
+    farmerName: 'Venkatesh Naidu',
+    location: 'Pandavapura',
+    cropWork: 'Ragi Land Prep (4.5 ac)',
+    dateSlot: 'Nov 26, 2026 · 10:00 AM – 01:00 PM',
+    hoursUsed: 3,
+    amount: 1650,
+    paymentStatus: 'Paid',
+    paymentRef: 'UPI-FG882114',
+  },
 ];
 
 function loadOwnerVehicles(): OwnerVehicle[] {
@@ -99,6 +169,29 @@ export const OwnerDashboardPage: React.FC = () => {
   });
 
   const [vehicles, setVehicles] = useState<OwnerVehicle[]>(() => loadOwnerVehicles());
+  const [historyFilter, setHistoryFilter] = useState<'All' | 'Paid' | 'Pending'>('All');
+
+  const usageHistory: VehicleUsageRecord[] = [
+    ...getAllBookings().map((bk, idx) => ({
+      id: bk.id.toUpperCase(),
+      vehicleName: bk.equipmentName,
+      regNo: `KA-11-AG-${1050 + idx}`,
+      farmerName: bk.farmerName,
+      location: 'Mandya Region',
+      cropWork: 'Field Operation',
+      dateSlot: bk.dateLabel,
+      hoursUsed: 4,
+      amount: bk.equipmentName.toLowerCase().includes('harvester') ? 10000 : 3400,
+      paymentStatus: (bk.status === 'Completed' || bk.status === 'Confirmed' ? 'Paid' : 'Pending') as
+        | 'Paid'
+        | 'Pending',
+      paymentRef:
+        bk.status === 'Completed' || bk.status === 'Confirmed'
+          ? `UPI-FG${9000 + idx}`
+          : 'Escrow Pending',
+    })),
+    ...BASE_USAGE_HISTORY,
+  ].filter((rec) => historyFilter === 'All' || rec.paymentStatus === historyFilter);
 
   // Register Machinery form state
   const [newName, setNewName] = useState('');
@@ -735,6 +828,87 @@ export const OwnerDashboardPage: React.FC = () => {
                 </table>
               </section>
             </>
+          )}
+
+          {/* Vehicle Used History Tab */}
+          {activeTab === 'history' && (
+            <section className="glass-card overflow-x-auto">
+              <div className="p-5 border-b border-[#E5EAE5] flex flex-wrap items-center justify-between gap-3">
+                <div>
+                  <h2 className="font-title text-[17px] font-bold text-[#17251C]">
+                    Vehicle Used History &amp; Payment Records
+                  </h2>
+                  <p className="text-[13px] text-[#718078]">
+                    Complete log of who used each vehicle, field work done, hours, and payment
+                    status.
+                  </p>
+                </div>
+                <div className="flex items-center gap-1 p-1 rounded-full bg-[#F7F9F4] border border-[#E5EAE5]">
+                  {(['All', 'Paid', 'Pending'] as const).map((f) => (
+                    <button
+                      key={f}
+                      type="button"
+                      onClick={() => setHistoryFilter(f)}
+                      className={`px-3.5 py-1 rounded-full font-label text-[12px] font-semibold transition-colors ${
+                        historyFilter === f
+                          ? 'bg-[#075C35] text-white'
+                          : 'text-[#718078] hover:text-[#17251C]'
+                      }`}
+                    >
+                      {f}
+                    </button>
+                  ))}
+                </div>
+              </div>
+
+              <table className="w-full text-left border-collapse">
+                <thead>
+                  <tr className="border-b border-[#E5EAE5] bg-[#F7F9F4] text-[12px] font-semibold text-[#718078]">
+                    <th className="py-3.5 px-4">Usage ID</th>
+                    <th className="py-3.5 px-4">Vehicle &amp; Reg No.</th>
+                    <th className="py-3.5 px-4">Used By (Farmer)</th>
+                    <th className="py-3.5 px-4">Location &amp; Crop Work</th>
+                    <th className="py-3.5 px-4">Date &amp; Slot</th>
+                    <th className="py-3.5 px-4">Hours</th>
+                    <th className="py-3.5 px-4">Amount</th>
+                    <th className="py-3.5 px-4">Payment</th>
+                  </tr>
+                </thead>
+                <tbody className="divide-y divide-[#E5EAE5] text-[14px]">
+                  {usageHistory.map((u) => (
+                    <tr key={u.id}>
+                      <td className="py-3.5 px-4 font-mono text-[12px] text-[#718078]">{u.id}</td>
+                      <td className="py-3.5 px-4">
+                        <div className="font-semibold text-[#17251C]">{u.vehicleName}</div>
+                        <div className="text-[12px] text-[#718078]">{u.regNo}</div>
+                      </td>
+                      <td className="py-3.5 px-4 font-semibold text-[#17251C]">{u.farmerName}</td>
+                      <td className="py-3.5 px-4">
+                        <div>{u.location}</div>
+                        <div className="text-[12px] text-[#718078]">{u.cropWork}</div>
+                      </td>
+                      <td className="py-3.5 px-4 tabular-nums text-[13px]">{u.dateSlot}</td>
+                      <td className="py-3.5 px-4 tabular-nums">{u.hoursUsed} hrs</td>
+                      <td className="py-3.5 px-4 font-bold text-[#075C35] tabular-nums">
+                        ₹{u.amount.toLocaleString('en-IN')}
+                      </td>
+                      <td className="py-3.5 px-4">
+                        <span
+                          className={`px-3 py-1 rounded-full text-[12px] font-semibold ${
+                            u.paymentStatus === 'Paid'
+                              ? 'bg-[#E9F5EA] text-[#075C35]'
+                              : 'bg-[#FFFBEB] text-[#B45309]'
+                          }`}
+                        >
+                          {u.paymentStatus}
+                        </span>
+                        <div className="text-[11px] text-[#718078] mt-0.5">{u.paymentRef}</div>
+                      </td>
+                    </tr>
+                  ))}
+                </tbody>
+              </table>
+            </section>
           )}
 
           {/* Review and Feedback Tab */}

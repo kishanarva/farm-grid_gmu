@@ -53,10 +53,21 @@ export const AuthPortalPage: React.FC = () => {
     };
   }, []);
 
-  const redirectByProfile = async (_userId: string, fallbackRole: UserRole) => {
-    const hydrated = await hydrateAuthenticatedUserProfile(fallbackRole);
+  const redirectByProfile = async (
+    _userId: string,
+    fallbackRole: UserRole,
+    enforceRoleMatch = false
+  ) => {
+    const hydrated = await hydrateAuthenticatedUserProfile(fallbackRole, enforceRoleMatch);
     if (hydrated.blocked) {
       setErrorMsg('This account has been suspended. Please contact an Administrator.');
+      return;
+    }
+    if (hydrated.roleMismatch) {
+      const cap = (r: string) => r.charAt(0).toUpperCase() + r.slice(1);
+      setErrorMsg(
+        `This account is registered as a ${cap(hydrated.role)}, not an ${cap(fallbackRole)}. Please select the ${cap(hydrated.role)} tab or sign in with an ${cap(fallbackRole)} account.`
+      );
       return;
     }
     navigate(roleDest[hydrated.role]);
@@ -78,7 +89,7 @@ export const AuthPortalPage: React.FC = () => {
         return;
       }
       if (data.user) {
-        await redirectByProfile(data.user.id, role);
+        await redirectByProfile(data.user.id, role, true);
       }
     } catch (err) {
       setErrorMsg(err instanceof Error ? err.message : 'Unable to sign in.');
@@ -190,7 +201,7 @@ export const AuthPortalPage: React.FC = () => {
       }
       setInfoMsg('Password updated successfully.');
       if (data.user) {
-        await redirectByProfile(data.user.id, role);
+        await redirectByProfile(data.user.id, role, true);
       } else {
         setAuthMode('login');
       }

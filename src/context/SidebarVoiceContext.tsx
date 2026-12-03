@@ -1394,12 +1394,19 @@ export const SidebarVoiceProvider: React.FC<{ children: React.ReactNode }> = ({ 
               return;
             }
 
-            const hydrated = await hydrateAuthenticatedUserProfile(fallbackRole);
+            const hydrated = await hydrateAuthenticatedUserProfile(fallbackRole, true);
             if (hydrated.blocked) {
               const blockedMsg = 'This account has been suspended. Please contact an Administrator.';
               setError(blockedMsg);
               setTurns([...nextHistory, { role: 'assistant', content: blockedMsg }]);
               speakText(blockedMsg);
+              return;
+            }
+            if (hydrated.roleMismatch) {
+              const mismatchMsg = `Login failed: This account is registered as a ${hydrated.role}, not ${fallbackRole}. Let's try again — what is your ${fallbackRole} registered email address?`;
+              setError(mismatchMsg);
+              setTurns([...nextHistory, { role: 'assistant', content: mismatchMsg }]);
+              speakText(mismatchMsg);
               return;
             }
 

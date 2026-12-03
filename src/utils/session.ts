@@ -485,12 +485,14 @@ export function markInvoicePaid(invoiceId: string): void {
 export interface HydratedAuthProfileResult {
   signedIn: boolean;
   blocked: boolean;
+  roleMismatch?: boolean;
   role: 'farmer' | 'owner' | 'admin';
   fullName: string;
 }
 
 export async function hydrateAuthenticatedUserProfile(
-  fallbackRole: 'farmer' | 'owner' | 'admin' = 'farmer'
+  fallbackRole: 'farmer' | 'owner' | 'admin' = 'farmer',
+  enforceRoleMatch = false
 ): Promise<HydratedAuthProfileResult> {
   try {
     const {
@@ -515,6 +517,17 @@ export async function hydrateAuthenticatedUserProfile(
     const rawRole = profile?.role || meta.role || fallbackRole;
     const actualRole: 'farmer' | 'owner' | 'admin' =
       rawRole === 'owner' ? 'owner' : rawRole === 'admin' ? 'admin' : 'farmer';
+
+    if (enforceRoleMatch && actualRole !== fallbackRole) {
+      await supabase.auth.signOut();
+      return {
+        signedIn: false,
+        blocked: false,
+        roleMismatch: true,
+        role: actualRole,
+        fullName: '',
+      };
+    }
 
     const fullName =
       String(profile?.full_name || meta.full_name || user.email?.split('@')[0] || 'Farmer').trim();

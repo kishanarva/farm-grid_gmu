@@ -246,6 +246,12 @@ export const OwnerDashboardPage: React.FC = () => {
       setDataError(profRes.error.message);
     } else if (profRes.data) {
       const prof = profRes.data as OwnerProfileRow;
+      if (prof.role && prof.role !== 'owner') {
+        navigate(prof.role === 'admin' ? '/admin-dashboard' : '/farmer-dashboard', {
+          replace: true,
+        });
+        return;
+      }
       setOwnerProfile(prof);
       setNewLocation((prev) => prev || prof.location || '');
       saveRoleProfile('owner', {
@@ -271,7 +277,7 @@ export const OwnerDashboardPage: React.FC = () => {
     if (bkRes.data) setBookings(bkRes.data as OwnerBookingRow[]);
     if (payRes.data) setPayments(payRes.data as OwnerPaymentRow[]);
     if (revRes.data) setReviews(revRes.data as OwnerReviewRow[]);
-  }, []);
+  }, [navigate]);
 
   useEffect(() => {
     let mounted = true;

@@ -69,11 +69,10 @@
 
 /* Frosted Glass Surfaces */
 .glass-sidebar {
-  background: rgba(255, 255, 255, 0.82);
+  background: rgba(255, 255, 255, 0.88);
   backdrop-filter: blur(12px);
   -webkit-backdrop-filter: blur(12px);
   border-right: 1px solid rgba(229, 234, 229, 0.9);
-  perspective: 900px;
 }
 
 .glass-topbar {
@@ -98,34 +97,33 @@
   box-shadow: 0 18px 36px -16px rgba(7, 92, 53, 0.16);
 }
 
-/* Sidebar 3D Pop-Up Navigation */
+/* Sidebar Navigation */
 .sidebar-nav-3d {
-  transform-style: preserve-3d;
+  position: relative;
 }
 
 .sidebar-item {
-  transition: transform 0.22s cubic-bezier(0.22, 1, 0.36, 1),
-    background 0.2s ease,
-    box-shadow 0.22s ease,
-    border-color 0.2s ease;
+  position: relative;
+  cursor: pointer;
+  transition: background 0.18s ease, box-shadow 0.18s ease, border-color 0.18s ease, color 0.18s ease;
   border: 1px solid transparent;
 }
 
 .sidebar-item:hover {
-  transform: translateY(-2px) translateX(5px) scale(1.02) rotateX(2deg);
-  background: rgba(255, 255, 255, 0.95);
+  background: rgba(255, 255, 255, 0.96);
   border-color: rgba(22, 131, 75, 0.25);
-  box-shadow: 0 12px 24px -10px rgba(7, 92, 53, 0.24);
+  box-shadow: 0 8px 18px -10px rgba(7, 92, 53, 0.2);
   color: #075C35;
 }
 
 .sidebar-item-active {
-  transform: translateX(4px) scale(1.015);
+  position: relative;
+  cursor: pointer;
   background: linear-gradient(135deg, #E9F5EA 0%, #FFFFFF 100%);
-  border: 1px solid rgba(22, 131, 75, 0.22);
+  border: 1px solid rgba(22, 131, 75, 0.25);
   color: #075C35;
   font-weight: 700;
-  box-shadow: 0 10px 20px -8px rgba(7, 92, 53, 0.22);
+  box-shadow: 0 8px 18px -8px rgba(7, 92, 53, 0.18);
 }
 
 /* Entrance 3D Animation */

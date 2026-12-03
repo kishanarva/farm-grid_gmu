@@ -680,3 +680,4 @@ export const UI_PHRASES: Record<string, Record<PhraseLang, string>> = {
     pa: 'ਇਲੈਕਟ੍ਰਿਕ / ਬੈਟਰੀ', or: 'ଇଲେକ୍ଟ୍ରିକ୍ / ବ୍ୟାଟେରୀ', as: 'ইলেক্ট্ৰিক / বেটাৰী', ur: 'الیکٹرک / بیٹری',
   },
 };
+

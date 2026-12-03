@@ -170,6 +170,7 @@ export const AdminDashboardPage: React.FC = () => {
                   onClick={() => {
                     setActiveTab(tab.id);
                     setMobileMenuOpen(false);
+                    window.scrollTo(0, 0);
                   }}
                   className={`w-full text-left flex items-center justify-between gap-2 px-3.5 py-2.5 rounded-xl font-label text-[0.84rem] ${
                     active ? 'sidebar-item-active' : 'sidebar-item text-[#17251C]/80'

@@ -160,33 +160,27 @@ export const LanguageProvider: React.FC<{ children: React.ReactNode }> = ({ chil
       }
     };
 
+    let rafId = 0;
+
+    const scheduleApply = () => {
+      if (rafId) cancelAnimationFrame(rafId);
+      rafId = requestAnimationFrame(() => {
+        rafId = 0;
+        observer.disconnect();
+        applyTree(document.body);
+        observer.observe(document.body, {
+          childList: true,
+          subtree: true,
+          characterData: true,
+        });
+      });
+    };
+
     applyTree(document.body);
 
-    const observer = new MutationObserver((mutations) => {
+    const observer = new MutationObserver(() => {
       if (isApplying) return;
-      for (const m of mutations) {
-        if (m.type === 'characterData' && m.target.nodeType === Node.TEXT_NODE) {
-          isApplying = true;
-          try {
-            processTextNode(m.target as Text);
-          } finally {
-            isApplying = false;
-          }
-        } else if (m.type === 'childList') {
-          m.addedNodes.forEach((added) => {
-            if (added.nodeType === Node.TEXT_NODE) {
-              isApplying = true;
-              try {
-                processTextNode(added as Text);
-              } finally {
-                isApplying = false;
-              }
-            } else if (added.nodeType === Node.ELEMENT_NODE) {
-              applyTree(added);
-            }
-          });
-        }
-      }
+      scheduleApply();
     });
 
     observer.observe(document.body, {
@@ -196,6 +190,7 @@ export const LanguageProvider: React.FC<{ children: React.ReactNode }> = ({ chil
     });
 
     return () => {
+      if (rafId) cancelAnimationFrame(rafId);
       observer.disconnect();
     };
   }, [lang]);

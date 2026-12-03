@@ -1,6 +1,5 @@
 import React, { useState } from 'react';
 import { Link, useLocation } from 'react-router-dom';
-import { AI_AVATAR_IMAGE } from '../data/mockData';
 
 interface DashboardLayoutProps {
   title: string;
@@ -33,79 +32,97 @@ export const DashboardLayout: React.FC<DashboardLayoutProps> = ({
 
   const navContent = (
     <div className="flex flex-col justify-between h-full">
-      <div className="flex flex-col gap-6">
-        <Link to="/" className="flex items-center gap-2.5 px-2">
-          <span className="inline-flex items-center justify-center w-8 h-8 rounded-md bg-light-surface-container-lowest text-light-primary">
+      <div className="flex flex-col gap-5">
+        <Link to="/" className="flex items-center gap-2.5 px-2 py-1">
+          <span className="inline-flex items-center justify-center w-8 h-8 rounded-lg bg-[#E9F5EA] text-[#075C35]">
             <span className="material-symbols-outlined icon-filled text-[18px]" aria-hidden="true">
-              eco
+              grid_view
             </span>
           </span>
-          <span className="font-headline text-headline-sm text-light-on-primary">FarmGrid</span>
+          <span className="font-headline text-[20px] font-bold tracking-[-0.025em] text-[#17251C]">
+            FarmGrid
+          </span>
         </Link>
 
-        <nav aria-label="Dashboard navigation" className="flex flex-col gap-1">
-          {NAV_ITEMS.map((item) => {
-            const active = location.pathname === item.to;
-            return (
-              <Link
-                key={item.to}
-                to={item.to}
-                onClick={() => setMobileMenuOpen(false)}
-                className={`flex items-center gap-3 px-3 py-2.5 rounded-lg font-label text-label-md transition-colors duration-state-change ${
-                  active
-                    ? 'bg-light-surface-container-lowest text-light-primary'
-                    : 'text-light-on-primary/85 hover:bg-light-primary-container'
-                }`}
-              >
-                <span className="material-symbols-outlined text-[18px]" aria-hidden="true">
-                  {item.icon}
-                </span>
-                <span>{item.label}</span>
-              </Link>
-            );
-          })}
-        </nav>
+        <div className="flex flex-col gap-1.5">
+          <div className="px-3 pb-1 text-[0.71rem] font-bold uppercase tracking-[0.05em] text-[#718078]">
+            Farmer Portal
+          </div>
+          <nav aria-label="Dashboard navigation" className="sidebar-nav-3d flex flex-col gap-1">
+            {NAV_ITEMS.map((item) => {
+              const active =
+                location.pathname === item.to ||
+                (item.to === '/farmer-equipment' &&
+                  location.pathname.startsWith('/farmer-equipment'));
+              return (
+                <Link
+                  key={item.to}
+                  to={item.to}
+                  onClick={() => setMobileMenuOpen(false)}
+                  className={`flex items-center gap-3 px-3.5 py-2.5 rounded-xl font-label text-[0.86rem] ${
+                    active ? 'sidebar-item-active' : 'sidebar-item text-[#17251C]/80'
+                  }`}
+                >
+                  <span
+                    className={`material-symbols-outlined text-[18px] ${
+                      active ? 'text-[#075C35]' : 'text-[#718078]'
+                    }`}
+                    aria-hidden="true"
+                  >
+                    {item.icon}
+                  </span>
+                  <span>{item.label}</span>
+                </Link>
+              );
+            })}
+          </nav>
+        </div>
       </div>
 
       <Link
         to="/voice-assistant"
         onClick={() => setMobileMenuOpen(false)}
-        className="mt-6 rounded-xl bg-light-primary-container p-4 flex flex-col items-center text-center gap-2 hover:opacity-95 transition-opacity"
+        className="mt-6 rounded-2xl bg-[#E9F5EA]/90 border border-[#16834B]/20 p-3.5 flex items-center gap-3 hover:bg-[#D7ECD9] transition-colors"
       >
-        <img
-          src={AI_AVATAR_IMAGE}
-          alt="FarmGrid AI"
-          className="w-12 h-12 rounded-full object-cover"
-        />
-        <span className="font-label text-label-md text-light-on-primary">FarmGrid AI Voice</span>
-        <span className="text-label-sm text-light-on-primary/80">Tap to speak</span>
+        <span className="w-9 h-9 rounded-xl bg-[#075C35] text-white flex items-center justify-center shrink-0">
+          <span className="material-symbols-outlined text-[18px]">mic</span>
+        </span>
+        <div className="min-w-0">
+          <div className="font-label text-[0.82rem] font-semibold text-[#075C35]">
+            FarmGrid AI Voice
+          </div>
+          <div className="text-[0.72rem] text-[#718078]">Tap to speak</div>
+        </div>
       </Link>
     </div>
   );
 
   return (
-    <div className="min-h-screen flex bg-light-surface text-light-on-surface">
-      <aside className="hidden lg:flex w-64 bg-light-primary text-light-on-primary min-h-screen flex-col p-5 shrink-0 sticky top-0 h-screen overflow-y-auto">
+    <div className="app-scenic-bg min-h-screen lg:grid lg:grid-cols-[262px_1fr] flex flex-col text-[#17251C]">
+      {/* Desktop Frosted Glass Sidebar */}
+      <aside className="hidden lg:flex glass-sidebar flex-col p-4 sticky top-0 h-screen overflow-y-auto">
         {navContent}
       </aside>
 
+      {/* Mobile Slide-In Drawer */}
       {mobileMenuOpen && (
         <div className="fixed inset-0 z-50 lg:hidden flex">
-          <div className="fixed inset-0 bg-black/40" onClick={() => setMobileMenuOpen(false)} />
-          <aside className="relative z-10 w-64 bg-light-primary text-light-on-primary h-full p-5 overflow-y-auto">
+          <div className="fixed inset-0 bg-black/30 backdrop-blur-sm" onClick={() => setMobileMenuOpen(false)} />
+          <aside className="relative z-10 w-[262px] glass-sidebar h-full p-4 overflow-y-auto">
             {navContent}
           </aside>
         </div>
       )}
 
+      {/* Main Content */}
       <div className="flex-1 flex flex-col min-w-0">
-        <header className="h-16 bg-light-surface-container-lowest border-b border-light-outline-variant/50 px-6 flex items-center justify-between gap-4 sticky top-0 z-30">
+        <header className="h-16 glass-topbar px-5 md:px-6 flex items-center justify-between gap-4 sticky top-0 z-30">
           <div className="flex items-center gap-3 min-w-0">
             <button
               type="button"
               onClick={() => setMobileMenuOpen(true)}
               aria-label="Open navigation menu"
-              className="lg:hidden w-9 h-9 rounded-full bg-light-surface-container-low flex items-center justify-center text-light-on-surface"
+              className="lg:hidden w-9 h-9 rounded-full bg-[#F7F9F4] border border-[#E5EAE5] flex items-center justify-center text-[#17251C]"
             >
               <span className="material-symbols-outlined text-[20px]">menu</span>
             </button>
@@ -114,7 +131,7 @@ export const DashboardLayout: React.FC<DashboardLayoutProps> = ({
               <Link
                 to={backTo.to}
                 aria-label={backTo.label}
-                className="w-9 h-9 rounded-full bg-light-surface-container-low flex items-center justify-center text-light-on-surface hover:bg-light-surface-container"
+                className="w-9 h-9 rounded-full bg-[#FFFFFF] border border-[#E5EAE5] flex items-center justify-center text-[#17251C] hover:border-[#16834B] hover:text-[#075C35] transition-colors"
               >
                 <span className="material-symbols-outlined text-[18px]" aria-hidden="true">
                   arrow_back
@@ -122,7 +139,7 @@ export const DashboardLayout: React.FC<DashboardLayoutProps> = ({
               </Link>
             )}
 
-            <h1 className="font-headline text-headline-sm text-light-on-surface truncate">
+            <h1 className="font-headline text-[1.1rem] font-bold tracking-[-0.02em] text-[#17251C] truncate">
               {title}
             </h1>
           </div>
@@ -130,11 +147,8 @@ export const DashboardLayout: React.FC<DashboardLayoutProps> = ({
           <div className="flex items-center gap-3 shrink-0">{headerRight}</div>
         </header>
 
-        <main className="flex-1 p-6 flex flex-col gap-6 w-full">
-          {children}
-        </main>
+        <main className="flex-1 p-5 md:p-7 flex flex-col gap-6 w-full">{children}</main>
       </div>
     </div>
   );
 };
-

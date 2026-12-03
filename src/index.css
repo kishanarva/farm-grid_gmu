@@ -2,6 +2,20 @@
 @tailwind components;
 @tailwind utilities;
 
+@layer base {
+  body {
+    font-family: "Plus Jakarta Sans", "Inter", -apple-system, BlinkMacSystemFont, sans-serif;
+    -webkit-font-smoothing: antialiased;
+    line-height: 1.5;
+    color: #17251C;
+    background-color: #F7F9F4;
+  }
+
+  h1, h2, h3, h4 {
+    letter-spacing: -0.025em;
+  }
+}
+
 .material-symbols-outlined,
 .material-symbols-rounded,
 .material-symbols-sharp,
@@ -21,3 +35,125 @@
   font-variation-settings: 'FILL' 1;
 }
 
+/* Scenic Fixed Background Shell */
+.app-scenic-bg {
+  background-image:
+    linear-gradient(
+      to bottom,
+      rgba(247, 249, 244, 0.42) 0%,
+      rgba(247, 249, 244, 0.28) 55%,
+      rgba(242, 243, 237, 0.16) 100%
+    ),
+    url('https://images.unsplash.com/photo-1500382017468-9049fed747ef?auto=format&fit=crop&w=2200&q=85');
+  background-position: center bottom;
+  background-size: cover;
+  background-attachment: fixed;
+  background-repeat: no-repeat;
+}
+
+/* Public Hero Scenic Fade */
+.hero-scenic-bg {
+  background-image:
+    linear-gradient(
+      to bottom,
+      #F2F3ED 0%,
+      rgba(242, 243, 237, 0.85) 16%,
+      rgba(242, 243, 237, 0) 48%
+    ),
+    url('https://images.unsplash.com/photo-1500382017468-9049fed747ef?auto=format&fit=crop&w=2200&q=85');
+  background-position: center bottom;
+  background-size: cover;
+  background-repeat: no-repeat;
+}
+
+/* Frosted Glass Surfaces */
+.glass-sidebar {
+  background: rgba(255, 255, 255, 0.82);
+  backdrop-filter: blur(12px);
+  -webkit-backdrop-filter: blur(12px);
+  border-right: 1px solid rgba(229, 234, 229, 0.9);
+  perspective: 900px;
+}
+
+.glass-topbar {
+  background: rgba(255, 255, 255, 0.84);
+  backdrop-filter: blur(12px);
+  -webkit-backdrop-filter: blur(12px);
+  border-bottom: 1px solid rgba(229, 234, 229, 0.9);
+}
+
+.glass-card {
+  background: rgba(255, 255, 255, 0.88);
+  backdrop-filter: blur(10px);
+  -webkit-backdrop-filter: blur(10px);
+  border: 1px solid rgba(255, 255, 255, 0.9);
+  border-radius: 18px;
+  box-shadow: 0 10px 30px -16px rgba(23, 37, 28, 0.1);
+  transition: transform 0.22s cubic-bezier(0.22, 1, 0.36, 1), box-shadow 0.22s ease;
+}
+
+.glass-card:hover {
+  transform: translateY(-2px);
+  box-shadow: 0 18px 36px -16px rgba(7, 92, 53, 0.16);
+}
+
+/* Sidebar 3D Pop-Up Navigation */
+.sidebar-nav-3d {
+  transform-style: preserve-3d;
+}
+
+.sidebar-item {
+  transition: transform 0.22s cubic-bezier(0.22, 1, 0.36, 1),
+    background 0.2s ease,
+    box-shadow 0.22s ease,
+    border-color 0.2s ease;
+  border: 1px solid transparent;
+}
+
+.sidebar-item:hover {
+  transform: translateY(-2px) translateX(5px) scale(1.02) rotateX(2deg);
+  background: rgba(255, 255, 255, 0.95);
+  border-color: rgba(22, 131, 75, 0.25);
+  box-shadow: 0 12px 24px -10px rgba(7, 92, 53, 0.24);
+  color: #075C35;
+}
+
+.sidebar-item-active {
+  transform: translateX(4px) scale(1.015);
+  background: linear-gradient(135deg, #E9F5EA 0%, #FFFFFF 100%);
+  border: 1px solid rgba(22, 131, 75, 0.22);
+  color: #075C35;
+  font-weight: 700;
+  box-shadow: 0 10px 20px -8px rgba(7, 92, 53, 0.22);
+}
+
+/* Entrance 3D Animation */
+@keyframes popIn3D {
+  from {
+    opacity: 0;
+    transform: perspective(900px) translateY(10px) rotateX(2deg) scale(0.985);
+  }
+  to {
+    opacity: 1;
+    transform: perspective(900px) translateY(0) rotateX(0deg) scale(1);
+  }
+}
+
+.pop-in-3d {
+  animation: popIn3D 0.35s cubic-bezier(0.22, 1, 0.36, 1) both;
+}
+
+/* Global Frosted Glass Styling for Existing Cards inside App Shell */
+.app-scenic-bg main section.rounded-xl,
+.app-scenic-bg main section.rounded-2xl,
+.app-scenic-bg main article.rounded-xl,
+.app-scenic-bg main aside.rounded-xl,
+.app-scenic-bg main > div > section.rounded-xl {
+  background-color: rgba(255, 255, 255, 0.88);
+  backdrop-filter: blur(10px);
+  -webkit-backdrop-filter: blur(10px);
+  border-color: rgba(255, 255, 255, 0.9);
+  border-radius: 18px;
+  box-shadow: 0 10px 30px -16px rgba(23, 37, 28, 0.1);
+  animation: popIn3D 0.35s cubic-bezier(0.22, 1, 0.36, 1) both;
+}

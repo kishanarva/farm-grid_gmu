@@ -3,6 +3,7 @@ import { Link, useParams } from 'react-router-dom';
 import { PublicNavbar } from '../components/PublicNavbar';
 import { DashboardLayout } from '../components/DashboardLayout';
 import { EQUIPMENT_LIST } from '../data/mockData';
+import { addFarmerBooking, getLoggedInFarmer } from '../utils/session';
 
 export const EquipmentDetailsPage: React.FC<{ inDashboard?: boolean }> = ({
   inDashboard = false,
@@ -16,6 +17,19 @@ export const EquipmentDetailsPage: React.FC<{ inDashboard?: boolean }> = ({
   const [booked, setBooked] = useState(false);
 
   const totalCost = hours * item.pricePerHour;
+
+  const handleConfirmBooking = () => {
+    const farmerName = getLoggedInFarmer();
+    addFarmerBooking({
+      id: `bk-${Date.now()}`,
+      farmerName,
+      equipmentName: item.name,
+      image: item.image,
+      dateLabel: `${date} · ${slot} (${hours} hrs · ₹${totalCost.toLocaleString('en-IN')})`,
+      status: 'Confirmed',
+    });
+    setBooked(true);
+  };
 
   const backPath = inDashboard ? '/farmer-equipment' : '/equipment';
 
@@ -137,20 +151,25 @@ export const EquipmentDetailsPage: React.FC<{ inDashboard?: boolean }> = ({
 
             <button
               type="button"
-              onClick={() => setBooked(true)}
+              onClick={handleConfirmBooking}
               className="w-full py-3.5 rounded-full bg-light-primary text-light-on-primary font-label text-label-lg hover:bg-light-primary-container transition-colors"
             >
               {booked ? 'Booking Confirmed ✓' : 'Confirm Smart Booking'}
             </button>
 
             {booked && (
-              <div className="p-4 rounded-xl bg-success-container text-on-success-container text-body-md">
-                Booked <strong>{item.name}</strong> for {date} ({slot}). Your request has been
-                added to the{' '}
-                <Link to="/priority-queue" className="underline font-semibold">
-                  Smart Priority Queue
-                </Link>
-                .
+              <div className="p-4 rounded-xl bg-success-container text-on-success-container text-body-md flex flex-col gap-2">
+                <span>
+                  Booked <strong>{item.name}</strong> for {date} ({slot}).
+                </span>
+                <div className="flex flex-wrap gap-3 pt-1">
+                  <Link to="/bookings" className="underline font-semibold">
+                    View in Booking →
+                  </Link>
+                  <Link to="/booking-status" className="underline font-semibold">
+                    Track Booking Status →
+                  </Link>
+                </div>
               </div>
             )}
           </aside>

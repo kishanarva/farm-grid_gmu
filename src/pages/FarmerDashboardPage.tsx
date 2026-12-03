@@ -60,26 +60,6 @@ export const FarmerDashboardPage: React.FC = () => {
       title="Farmer Dashboard"
       headerRight={
         <div className="flex items-center gap-3">
-          <div className="hidden md:flex items-center gap-1 p-1 rounded-full bg-light-surface-container-low">
-            <Link
-              to="/farmer-dashboard"
-              className="px-3 py-1 rounded-full bg-light-primary text-light-on-primary text-label-md font-label"
-            >
-              Farmer
-            </Link>
-            <Link
-              to="/owner-dashboard"
-              className="px-3 py-1 rounded-full text-light-on-surface-variant hover:text-light-on-surface text-label-md font-label"
-            >
-              Owner
-            </Link>
-            <Link
-              to="/admin-dashboard"
-              className="px-3 py-1 rounded-full text-light-on-surface-variant hover:text-light-on-surface text-label-md font-label"
-            >
-              Admin
-            </Link>
-          </div>
           <select
             aria-label="Logged-in farmer"
             value={loggedInName}

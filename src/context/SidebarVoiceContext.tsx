@@ -201,6 +201,8 @@ function cleanDisplayReply(raw: string): string {
     .replace(/\[\[REQUEST_AND_BOOK:[\s\S]*$/g, '')
     .replace(/\[\[VOICE_LOGIN:[\s\S]*?\]\]/g, '')
     .replace(/\[\[VOICE_LOGIN:[\s\S]*$/g, '')
+    .replace(/\[\[NAVIGATE:[^\]]*\]\]/g, '')
+    .replace(/\[\[NAVIGATE:[^\]]*$/g, '')
     .replace(/\[\[BOOK_EQUIPMENT:[^\]]*\]\]/g, '')
     .replace(/\[\[BOOK_EQUIPMENT:[^\]]*$/g, '')
     .trim();
@@ -532,6 +534,86 @@ function getCandidateApiBases(): string[] {
   return Array.from(new Set(bases));
 }
 
+function extractNavigateRoute(replyText: string): string | null {
+  const match = replyText.match(/\[\[NAVIGATE:([^\]]+)\]\]/);
+  return match ? match[1].trim() : null;
+}
+
+function normalizeCropAnswer(raw: string): string {
+  const s = raw.trim();
+  const low = s.toLowerCase();
+  if (/^(daddy|padi|paddi|peddy|badi|rice|paddy)$/.test(low) || /\b(daddy|paddy|padi)\b/.test(low)) {
+    return 'Paddy';
+  }
+  if (/\b(sugarcane|sugar cane|ganna|kabbu)\b/.test(low)) return 'Sugarcane';
+  if (/\b(maize|mays|maze|corn)\b/.test(low)) return 'Maize';
+  if (/\b(wheat|gehu|gehun)\b/.test(low)) return 'Wheat';
+  if (/\b(cotton|kapas)\b/.test(low)) return 'Cotton';
+  if (/\b(ragi|millet|jowar|bajra)\b/.test(low)) return s;
+  return s;
+}
+
+function normalizeCropStageAnswer(raw: string): string {
+  const low = raw.trim().toLowerCase();
+  if (/overripe|harvest ready|ready/.test(low)) return 'Harvest Ready (Overripe)';
+  if (/harvest/.test(low)) return 'Harvesting';
+  if (/ripen|grow|matur|flowering/.test(low)) return 'Ripening';
+  if (/sow|plant|seed/.test(low)) return 'Sowing';
+  if (/prep|plough|plow|till/.test(low)) return 'Land Prep';
+  return raw.trim();
+}
+
+function normalizeSpokenDate(raw: string): string {
+  const low = raw.trim().toLowerCase();
+  if (/^\d{4}-\d{2}-\d{2}$/.test(low)) return low;
+  const isoMatch = low.match(/\d{4}-\d{2}-\d{2}/);
+  if (isoMatch) return isoMatch[0];
+  if (low.includes('day after tomorrow')) {
+    return new Date(Date.now() + 2 * 86400000).toISOString().slice(0, 10);
+  }
+  if (low.includes('tomorrow')) {
+    return new Date(Date.now() + 86400000).toISOString().slice(0, 10);
+  }
+  if (low.includes('today')) {
+    return new Date().toISOString().slice(0, 10);
+  }
+  const parsed = new Date(raw.trim());
+  if (!Number.isNaN(parsed.getTime()) && parsed.getFullYear() >= 2024) {
+    return parsed.toISOString().slice(0, 10);
+  }
+  return new Date(Date.now() + 86400000).toISOString().slice(0, 10);
+}
+
+function parseSpokenHours(raw: string): number {
+  const numMatch = raw.match(/\d+/);
+  if (numMatch) return Math.max(1, Math.min(48, Number(numMatch[0])));
+  const words: Record<string, number> = {
+    one: 1,
+    two: 2,
+    three: 3,
+    four: 4,
+    five: 5,
+    six: 6,
+    seven: 7,
+    eight: 8,
+    nine: 9,
+    ten: 10,
+    twelve: 12,
+  };
+  const low = raw.toLowerCase();
+  for (const [w, val] of Object.entries(words)) {
+    if (new RegExp(`\\b${w}\\b`).test(low)) return val;
+  }
+  return 4;
+}
+
+function normalizeVoiceCommandText(raw: string): string {
+  return raw.replace(
+    /\b(book|rent|need|hire|want)\s+(?:a\s+|an\s+|the\s+|me\s+a\s+)?(?:factor|tracter|trackter|traktor|tracker)\b/gi,
+    '$1 a tractor'
+  );
+}
+
 function generateLocalVoiceReply(
   history: VoiceTurn[],
   ctx: {
@@ -542,39 +624,73 @@ function generateLocalVoiceReply(
   }
 ): string {
   const userMsgs = history.filter((m) => m.role === 'user').map((m) => m.content.trim());
-  const latest = userMsgs[userMsgs.length - 1] || '';
-  const combined = userMsgs.join(' \n ');
+  const latestRaw = userMsgs[userMsgs.length - 1] || '';
+  const latest = normalizeVoiceCommandText(latestRaw);
   const lower = latest.toLowerCase();
 
-  // Only inspect turns after the last completed/failed login attempt so old credentials are never retried
-  let loginSliceStart = 0;
+  // 0. Global Cancel / Reset / Exit commands ALWAYS take top priority
+  if (
+    /\b(cancel|abort|stop booking|stop login|exit|quit|reset|start over|never mind|forget it)\b/i.test(
+      lower
+    )
+  ) {
+    return 'Cancelled. How can I help you next? You can say "Book me a tractor", "Login", or "Show my bookings".';
+  }
+
+  // 0b. Explicit navigation commands
+  if (/\b(open|show|go to|view)\b/i.test(lower)) {
+    if (/\bbookings?\b/i.test(lower)) {
+      return `Opening your Bookings page now.\n[[NAVIGATE:/bookings]]`;
+    }
+    if (/\b(equipment|tractors?|harvesters?|machines?)\b/i.test(lower)) {
+      const dest = ctx.isPublicHome ? '/equipment' : '/farmer-equipment';
+      return `Opening the Equipment catalog now.\n[[NAVIGATE:${dest}]]`;
+    }
+    if (/\bweather\b/i.test(lower) && !ctx.isPublicHome) {
+      return `Opening Weather Analysis now.\n[[NAVIGATE:/weather-analysis]]`;
+    }
+    if (/\bpriority\s*queue\b/i.test(lower) && !ctx.isPublicHome) {
+      return `Opening Smart Priority Queue now.\n[[NAVIGATE:/priority-queue]]`;
+    }
+    if (/\bpayments?\b/i.test(lower) && !ctx.isPublicHome) {
+      return `Opening Payments now.\n[[NAVIGATE:/payments]]`;
+    }
+    if (/\bdashboard\b/i.test(lower) && !ctx.isPublicHome) {
+      return `Opening your Farmer Dashboard now.\n[[NAVIGATE:/farmer-dashboard]]`;
+    }
+  }
+
+  // Slice history only after the last completed, failed, or cancelled workflow
+  let flowSliceStart = 0;
   for (let i = history.length - 1; i >= 0; i -= 1) {
     const m = history[i];
     if (
       m.role === 'assistant' &&
-      (/login failed:|signing you in now|welcome back/i.test(m.content) ||
-        /\[\[VOICE_LOGIN:/.test(m.content))
+      (/^(?:cancelled\.|booked\b|opening your\b)/i.test(m.content) ||
+        /login failed:|signing you in now|welcome back/i.test(m.content) ||
+        /\[\[(?:VOICE_LOGIN|REQUEST_AND_BOOK|NAVIGATE):/.test(m.content))
     ) {
-      loginSliceStart = i + 1;
+      flowSliceStart = i + 1;
       break;
     }
   }
-  const activeSlice = history.slice(loginSliceStart);
-  const activeUserMsgs = activeSlice.filter((m) => m.role === 'user').map((m) => m.content.trim());
+  const activeSlice = history.slice(flowSliceStart);
+  const activeUserMsgs = activeSlice
+    .filter((m) => m.role === 'user')
+    .map((m) => normalizeVoiceCommandText(m.content.trim()));
   const activeCombined = activeUserMsgs.join(' \n ');
 
-  const switchedToBookingOrOther = /\b(book|tractor|harvester|equipment|available|cancel|stop|never mind)\b/i.test(
-    latest
-  );
+  const switchedToBooking = /\b(book|tractor|harvester|rent)\b/i.test(lower);
+  const switchedToLogin = /\b(login|log in|sign in|signin)\b/i.test(lower);
 
   // 1. Voice Login flow
   const inLoginFlow =
-    !switchedToBookingOrOther &&
+    !switchedToBooking &&
     (/\b(login|log in|sign in|signin)\b/i.test(activeCombined) ||
       activeSlice.some(
         (m) =>
           m.role === 'assistant' &&
-          /signing in as a farmer|registered email address|your password to sign in|invalid login credentials/i.test(
+          /signing in as a farmer|registered email address|your password to sign in/i.test(
             m.content
           )
       ));
@@ -585,14 +701,6 @@ function generateLocalVoiceReply(
       if (/\bowner\b/i.test(msg)) role = 'owner';
       else if (/\badmin\b/i.test(msg)) role = 'admin';
       else if (/\bfarmer\b/i.test(msg)) role = 'farmer';
-    }
-    if (!role) {
-      // Carry forward previously stated role in this conversation if retrying
-      for (const msg of userMsgs) {
-        if (/\bowner\b/i.test(msg)) role = 'owner';
-        else if (/\badmin\b/i.test(msg)) role = 'admin';
-        else if (/\bfarmer\b/i.test(msg)) role = 'farmer';
-      }
     }
     if (!role) {
       return 'Welcome to FarmGrid! Are you signing in as a Farmer, Equipment Owner, or Admin?';
@@ -626,19 +734,20 @@ function generateLocalVoiceReply(
     return `Signing you in now.\n[[VOICE_LOGIN:${JSON.stringify({ role, email, password: pwdCandidate })}]]`;
   }
 
-  // 2. Guided 1-by-1 Request Resource Booking flow
+  // 2. Guided 1-by-1 Request Resource Booking flow (only within activeSlice!)
   const inBookingFlow =
-    /\bbook\b/i.test(combined) ||
-    history.some(
-      (m) =>
-        m.role === 'assistant' &&
-        /farm name|village or city|which crop|crop stage|which date|start time|how many hours|crop readiness/i.test(
-          m.content
-        )
-    );
+    !switchedToLogin &&
+    (/\b(book|rent|hire)\b/i.test(activeCombined) ||
+      activeSlice.some(
+        (m) =>
+          m.role === 'assistant' &&
+          /farm name|village or city|which crop|crop stage|which date|start time|how many hours|crop readiness/i.test(
+            m.content
+          )
+      ));
 
   if (inBookingFlow) {
-    const resourceType = /\bharvester\b/i.test(combined) ? 'Harvester' : 'Tractor';
+    const resourceType = /\bharvester\b/i.test(activeCombined) ? 'Harvester' : 'Tractor';
     const keyword = resourceType.toLowerCase();
     const avail =
       ctx.equipmentList.find(
@@ -650,40 +759,53 @@ function generateLocalVoiceReply(
     }
 
     const answerForPrompt = (re: RegExp): string => {
-      for (let i = 0; i < history.length - 1; i += 1) {
-        if (history[i].role === 'assistant' && re.test(history[i].content) && history[i + 1]?.role === 'user') {
-          return history[i + 1].content.trim();
+      for (let i = activeSlice.length - 1; i >= 1; i -= 1) {
+        if (
+          activeSlice[i].role === 'user' &&
+          activeSlice[i - 1].role === 'assistant' &&
+          re.test(activeSlice[i - 1].content)
+        ) {
+          return activeSlice[i].content.trim();
         }
       }
       return '';
     };
 
-    const farmName = answerForPrompt(/farm name/i);
+    const farmName = answerForPrompt(/what is your farm name/i);
     if (!farmName) {
       return `We have ${avail.name} available at ₹${avail.pricePerHour}/hr. What is your farm name?`;
     }
     const location = answerForPrompt(/village or city/i);
     if (!location) return 'Which village or city is your farm located in?';
-    const standingCrop = answerForPrompt(/which crop|standing crop/i);
-    if (!standingCrop) return 'Which crop is currently growing on your farm, like Paddy, Sugarcane, or Maize?';
-    const cropStage = answerForPrompt(/crop stage/i);
-    if (!cropStage) return 'What is your crop stage — Harvest Ready, Harvesting, Ripening, Sowing, or Land Prep?';
-    const targetDate = answerForPrompt(/which date/i);
-    if (!targetDate) return 'Which date would you like to schedule it for?';
+    const standingCropRaw = answerForPrompt(/which crop|standing crop/i);
+    if (!standingCropRaw) {
+      return 'Which crop is currently growing on your farm, like Paddy, Sugarcane, or Maize?';
+    }
+    const standingCrop = normalizeCropAnswer(standingCropRaw);
+
+    const cropStageRaw = answerForPrompt(/crop stage/i);
+    if (!cropStageRaw) {
+      return 'What is your crop stage — Harvest Ready, Harvesting, Ripening, Sowing, or Land Prep?';
+    }
+    const cropStage = normalizeCropStageAnswer(cropStageRaw);
+
+    const targetDateRaw = answerForPrompt(/which date/i);
+    if (!targetDateRaw) return 'Which date would you like to schedule it for?';
+    const isoDate = normalizeSpokenDate(targetDateRaw);
+
     const startTime = answerForPrompt(/start time/i);
     if (!startTime) return 'What start time works best?';
+
     const durationRaw = answerForPrompt(/how many hours/i);
     if (!durationRaw) return 'For how many hours do you need it?';
+    const durationHours = parseSpokenHours(durationRaw);
+
     const cropReadiness = answerForPrompt(/crop readiness/i);
-    if (!cropReadiness) return 'And what is your crop readiness — Optimal, Critical, Moderate, or Early Stage?';
+    if (!cropReadiness) {
+      return 'And what is your crop readiness — Optimal, Critical, Moderate, or Early Stage?';
+    }
 
-    const hoursMatch = durationRaw.match(/\d+/);
-    const durationHours = hoursMatch ? Math.max(1, Number(hoursMatch[0])) : 4;
-    const isoDate = /\d{4}-\d{2}-\d{2}/.test(targetDate)
-      ? targetDate.match(/\d{4}-\d{2}-\d{2}/)![0]
-      : new Date(Date.now() + 86400000).toISOString().slice(0, 10);
-
-    return `Booked ${avail.name} at ₹${avail.pricePerHour}/hr for ${isoDate}. Opening Bookings now.\n[[REQUEST_AND_BOOK:${JSON.stringify({
+    return `Booked ${avail.name} (${standingCrop}) at ₹${avail.pricePerHour}/hr for ${isoDate} at ${startTime}. Opening Bookings now.\n[[REQUEST_AND_BOOK:${JSON.stringify({
       equipmentId: avail.id,
       resourceType,
       farmerName: ctx.farmerName,
@@ -712,7 +834,7 @@ function generateLocalVoiceReply(
 
   return ctx.isPublicHome
     ? 'I can log you in by voice or explain FarmGrid features. Say "Login as farmer" to start.'
-    : 'I can help check available equipment, list your bookings, or book a tractor step by step. Just say "Book me a tractor"!';
+    : 'I can help check available equipment, open pages, or book a tractor step by step. Try saying "Book me a tractor" or "Show my bookings"!';
 }
 
 export const SidebarVoiceProvider: React.FC<{ children: React.ReactNode }> = ({ children }) => {
@@ -985,7 +1107,11 @@ export const SidebarVoiceProvider: React.FC<{ children: React.ReactNode }> = ({ 
         .find((m) => m.role === 'assistant')?.content;
       const isEmailAnswer = isEmailPromptText(lastAssistantText);
       const isPasswordAnswer = isPasswordPromptText(lastAssistantText);
-      const text = isEmailAnswer ? normalizeSpokenEmail(trimmed) : trimmed;
+      const text = isEmailAnswer
+        ? normalizeSpokenEmail(trimmed)
+        : isPasswordAnswer
+        ? trimmed
+        : normalizeVoiceCommandText(trimmed);
 
       setError('');
       setBookedBadge('');
@@ -1111,6 +1237,7 @@ export const SidebarVoiceProvider: React.FC<{ children: React.ReactNode }> = ({ 
         if (fullReply.trim()) {
           const loginPayload = extractVoiceLogin(fullReply);
           const bookedLabel = executeVoiceBooking(fullReply);
+          const navRoute = extractNavigateRoute(fullReply);
           const visibleReply = cleanDisplayReply(fullReply);
 
           if (loginPayload && loginPayload.email && loginPayload.password) {
@@ -1163,6 +1290,8 @@ export const SidebarVoiceProvider: React.FC<{ children: React.ReactNode }> = ({ 
           if (bookedLabel) {
             setBookedBadge(`Booked: ${bookedLabel}`);
             navigate('/bookings');
+          } else if (navRoute && navRoute.startsWith('/')) {
+            navigate(navRoute);
           }
         }
       } catch (err) {

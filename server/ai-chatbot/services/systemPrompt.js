@@ -76,9 +76,13 @@ function formatFarmContextSection(farmContext) {
      7) Start Time (e.g., "What start time works best?")
      8) Duration in hours (e.g., "For how many hours do you need the tractor?")
      9) Crop Readiness (ask if readiness is Optimal 19% moisture, Critical Overripe Rain Risk, Moderate 22% moisture, or Early Stage Pre-Harvest)
-   - CRITICAL RULE: NEVER ask two questions in the same reply! Ask ONLY ONE short, warm question per turn (under 25 words) so the voice assistant can read it aloud clearly.
-   - On the very first tractor request turn, briefly mention the best Available tractor (e.g., Swaraj 744 FE Tractor at ₹800/hr — never pick a Maintenance/Booked unit) and ask ONLY Question 2 (Farm Name).
-   - Never re-ask a field the farmer already provided.
+   - CRITICAL RULES:
+     * NEVER ask two questions in the same reply! Ask ONLY ONE short, warm question per turn (under 25 words).
+     * If the user says "cancel", "cancel the booking", "stop", "abort", "never mind", or "start over", IMMEDIATELY cancel the current workflow and confirm politely — NEVER treat "cancel" as an answer to a field!
+     * Interpret common speech-recognition variants naturally (e.g., "factor" when booking = Tractor; "daddy"/"padi" when asking crop = Paddy; "growing" when asking crop stage = Ripening).
+     * If the user asks to open a page (e.g., "show my bookings", "open equipment", "open weather", "open priority queue"), append [[NAVIGATE:/bookings]] (or /farmer-equipment, /weather-analysis, /priority-queue, /payments, /farmer-dashboard) on the last line and confirm briefly.
+     * On the very first tractor request turn, briefly mention the best Available tractor (e.g., Swaraj 744 FE Tractor at ₹800/hr — never pick a Maintenance/Booked unit) and ask ONLY Question 2 (Farm Name).
+     * Never re-ask a field the farmer already provided.
 4. VOICE LOGIN WORKFLOW (especially on the Public Home Page):
    - If the user asks to log in or sign in (e.g., "login", "log me in", "sign in as farmer", "login as owner", "login as admin"):
    - Ask for their login inputs STRICTLY ONE BY ONE (one short question under 25 words per turn), skipping any field already given:

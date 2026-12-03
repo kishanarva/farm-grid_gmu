@@ -513,6 +513,169 @@ function extractVoiceLogin(replyText: string): VoiceLoginPayload | null {
   }
 }
 
+function getCandidateApiBases(): string[] {
+  const bases = [API_BASE];
+  if (
+    typeof window !== 'undefined' &&
+    (window.location.hostname === 'localhost' || window.location.hostname === '127.0.0.1') &&
+    window.location.port !== '4000'
+  ) {
+    bases.push('http://localhost:4000');
+  }
+  return Array.from(new Set(bases));
+}
+
+function generateLocalVoiceReply(
+  history: VoiceTurn[],
+  ctx: {
+    isPublicHome: boolean;
+    farmerName: string;
+    equipmentList: { id: string; name: string; category: string; pricePerHour: number; owner: string; status: string }[];
+    myBookings: { equipmentName: string; dateLabel: string; status: string }[];
+  }
+): string {
+  const userMsgs = history.filter((m) => m.role === 'user').map((m) => m.content.trim());
+  const latest = userMsgs[userMsgs.length - 1] || '';
+  const combined = userMsgs.join(' \n ');
+  const lower = latest.toLowerCase();
+
+  // 1. Voice Login flow
+  const inLoginFlow =
+    /\b(login|log in|sign in|signin)\b/i.test(combined) ||
+    history.some(
+      (m) =>
+        m.role === 'assistant' &&
+        /signing in as a farmer|registered email address|your password to sign in/i.test(m.content)
+    );
+
+  if (inLoginFlow) {
+    let role: 'farmer' | 'owner' | 'admin' | '' = '';
+    for (const msg of userMsgs) {
+      if (/\bowner\b/i.test(msg)) role = 'owner';
+      else if (/\badmin\b/i.test(msg)) role = 'admin';
+      else if (/\bfarmer\b/i.test(msg)) role = 'farmer';
+    }
+    if (!role) {
+      return 'Welcome to FarmGrid! Are you signing in as a Farmer, Equipment Owner, or Admin?';
+    }
+
+    let email = '';
+    for (const msg of userMsgs) {
+      const candidate = normalizeSpokenEmail(msg);
+      if (VALID_EMAIL_REGEX.test(candidate)) email = candidate;
+    }
+    if (!email) {
+      return `Got it, signing in as ${role}. What is your registered email address? You can say it like name at gmail dot com or type it below.`;
+    }
+
+    const emailTurnIdx = history.findIndex(
+      (m) => m.role === 'assistant' && isEmailPromptText(m.content)
+    );
+    const pwdCandidate =
+      emailTurnIdx >= 0
+        ? history
+            .slice(emailTurnIdx + 1)
+            .reverse()
+            .find((m) => m.role === 'user' && !VALID_EMAIL_REGEX.test(normalizeSpokenEmail(m.content)))
+            ?.content
+        : '';
+
+    if (!pwdCandidate) {
+      return 'Please say or type your password to sign in.';
+    }
+
+    return `Signing you in now.\n[[VOICE_LOGIN:${JSON.stringify({ role, email, password: pwdCandidate })}]]`;
+  }
+
+  // 2. Guided 1-by-1 Request Resource Booking flow
+  const inBookingFlow =
+    /\bbook\b/i.test(combined) ||
+    history.some(
+      (m) =>
+        m.role === 'assistant' &&
+        /farm name|village or city|which crop|crop stage|which date|start time|how many hours|crop readiness/i.test(
+          m.content
+        )
+    );
+
+  if (inBookingFlow) {
+    const resourceType = /\bharvester\b/i.test(combined) ? 'Harvester' : 'Tractor';
+    const keyword = resourceType.toLowerCase();
+    const avail =
+      ctx.equipmentList.find(
+        (e) => e.status === 'Available' && (e.category.includes(keyword) || e.name.toLowerCase().includes(keyword))
+      ) || ctx.equipmentList.find((e) => e.status === 'Available');
+
+    if (!avail) {
+      return `Sorry, no ${resourceType} units are available right now.`;
+    }
+
+    const answerForPrompt = (re: RegExp): string => {
+      for (let i = 0; i < history.length - 1; i += 1) {
+        if (history[i].role === 'assistant' && re.test(history[i].content) && history[i + 1]?.role === 'user') {
+          return history[i + 1].content.trim();
+        }
+      }
+      return '';
+    };
+
+    const farmName = answerForPrompt(/farm name/i);
+    if (!farmName) {
+      return `We have ${avail.name} available at ₹${avail.pricePerHour}/hr. What is your farm name?`;
+    }
+    const location = answerForPrompt(/village or city/i);
+    if (!location) return 'Which village or city is your farm located in?';
+    const standingCrop = answerForPrompt(/which crop|standing crop/i);
+    if (!standingCrop) return 'Which crop is currently growing on your farm, like Paddy, Sugarcane, or Maize?';
+    const cropStage = answerForPrompt(/crop stage/i);
+    if (!cropStage) return 'What is your crop stage — Harvest Ready, Harvesting, Ripening, Sowing, or Land Prep?';
+    const targetDate = answerForPrompt(/which date/i);
+    if (!targetDate) return 'Which date would you like to schedule it for?';
+    const startTime = answerForPrompt(/start time/i);
+    if (!startTime) return 'What start time works best?';
+    const durationRaw = answerForPrompt(/how many hours/i);
+    if (!durationRaw) return 'For how many hours do you need it?';
+    const cropReadiness = answerForPrompt(/crop readiness/i);
+    if (!cropReadiness) return 'And what is your crop readiness — Optimal, Critical, Moderate, or Early Stage?';
+
+    const hoursMatch = durationRaw.match(/\d+/);
+    const durationHours = hoursMatch ? Math.max(1, Number(hoursMatch[0])) : 4;
+    const isoDate = /\d{4}-\d{2}-\d{2}/.test(targetDate)
+      ? targetDate.match(/\d{4}-\d{2}-\d{2}/)![0]
+      : new Date(Date.now() + 86400000).toISOString().slice(0, 10);
+
+    return `Booked ${avail.name} at ₹${avail.pricePerHour}/hr for ${isoDate}. Opening Bookings now.\n[[REQUEST_AND_BOOK:${JSON.stringify({
+      equipmentId: avail.id,
+      resourceType,
+      farmerName: ctx.farmerName,
+      farmName,
+      location,
+      standingCrop,
+      cropStage,
+      targetDate: isoDate,
+      startTime,
+      durationHours,
+      cropReadiness,
+    })}]]`;
+  }
+
+  // 3. Quick Availability / Bookings query
+  if (/available|tractor|equipment|machinery/i.test(lower)) {
+    const availList = ctx.equipmentList.filter((e) => e.status === 'Available').slice(0, 3);
+    if (availList.length === 0) return 'No machinery is currently marked Available.';
+    return `Available right now: ${availList.map((e) => `${e.name} at ₹${e.pricePerHour}/hr`).join(', ')}. Say "book me a tractor" anytime to schedule one.`;
+  }
+
+  if (/booking/i.test(lower)) {
+    if (ctx.myBookings.length === 0) return 'You do not have any bookings yet. Say "book me a tractor" to create one.';
+    return `Your latest booking is ${ctx.myBookings[0].equipmentName} (${ctx.myBookings[0].dateLabel}) — ${ctx.myBookings[0].status}.`;
+  }
+
+  return ctx.isPublicHome
+    ? 'I can log you in by voice or explain FarmGrid features. Say "Login as farmer" to start.'
+    : 'I can help check available equipment, list your bookings, or book a tractor step by step. Just say "Book me a tractor"!';
+}
+
 export const SidebarVoiceProvider: React.FC<{ children: React.ReactNode }> = ({ children }) => {
   const { lang } = useLanguage();
   const navigate = useNavigate();
@@ -544,6 +707,7 @@ export const SidebarVoiceProvider: React.FC<{ children: React.ReactNode }> = ({ 
   const watchdogTimerRef = useRef<number | null>(null);
   const audioRef = useRef<HTMLAudioElement | null>(null);
   const audioUrlRef = useRef<string | null>(null);
+  const resolvedApiBaseRef = useRef<string>(API_BASE);
 
   useEffect(() => {
     turnsRef.current = turns;
@@ -551,16 +715,23 @@ export const SidebarVoiceProvider: React.FC<{ children: React.ReactNode }> = ({ 
 
   useEffect(() => {
     let active = true;
-    fetch(`${API_BASE}/api/health`)
-      .then((r) => (r.ok ? r.json() : null))
-      .then((data) => {
-        if (!active || !data) return;
-        setAiConnected(Boolean(data.aiConfigured));
-        if (data.model) setAiModel(String(data.model));
-      })
-      .catch(() => {
-        if (active) setAiConnected(false);
-      });
+    (async () => {
+      for (const base of getCandidateApiBases()) {
+        try {
+          const r = await fetch(`${base}/api/health`);
+          if (!r.ok) continue;
+          const data = await r.json();
+          if (!active || !data) return;
+          resolvedApiBaseRef.current = base;
+          setAiConnected(Boolean(data.aiConfigured));
+          if (data.model) setAiModel(String(data.model));
+          return;
+        } catch {
+          // try next candidate
+        }
+      }
+      if (active) setAiConnected(false);
+    })();
     return () => {
       active = false;
     };
@@ -626,7 +797,7 @@ export const SidebarVoiceProvider: React.FC<{ children: React.ReactNode }> = ({ 
   const speakViaServer = useCallback(
     async (clean: string, sessionId: number, ttsLang = speechCode) => {
       try {
-        const res = await fetch(`${API_BASE}/api/voice/speak`, {
+        const res = await fetch(`${resolvedApiBaseRef.current}/api/voice/speak`, {
           method: 'POST',
           headers: { 'Content-Type': 'application/json' },
           body: JSON.stringify({
@@ -815,67 +986,86 @@ export const SidebarVoiceProvider: React.FC<{ children: React.ReactNode }> = ({ 
       let fullReply = '';
 
       try {
-        const res = await fetch(`${API_BASE}/api/chat`, {
-          method: 'POST',
-          headers: {
-            'Content-Type': 'application/json',
-            Accept: 'text/event-stream',
-          },
-          body: JSON.stringify({
-            conversationId: convIdRef.current,
-            voiceMode: true,
-            messages: nextHistory.map((m) => ({ role: m.role, content: m.content })),
-            farmContext: {
+        let res: Response | null = null;
+        let lastStatus = 0;
+
+        for (const base of getCandidateApiBases()) {
+          try {
+            const candidateRes = await fetch(`${base}/api/chat`, {
+              method: 'POST',
+              headers: {
+                'Content-Type': 'application/json',
+                Accept: 'text/event-stream',
+              },
+              body: JSON.stringify({
+                conversationId: convIdRef.current,
+                voiceMode: true,
+                messages: nextHistory.map((m) => ({ role: m.role, content: m.content })),
+                farmContext: {
+                  isPublicHome,
+                  farmerName,
+                  preferredLanguage: lang,
+                  equipmentList,
+                  myBookings,
+                  weather,
+                },
+              }),
+              signal: controller.signal,
+            });
+            lastStatus = candidateRes.status;
+            if (candidateRes.ok && candidateRes.body) {
+              resolvedApiBaseRef.current = base;
+              setAiConnected(true);
+              res = candidateRes;
+              break;
+            }
+          } catch (fetchErr) {
+            if ((fetchErr as Error)?.name === 'AbortError') throw fetchErr;
+          }
+        }
+
+        if (!res) {
+          // Seamless fallback when backend /api/chat returns 404 or is unreachable (e.g. static host)
+          if (lastStatus === 404 || lastStatus === 503 || lastStatus === 0) {
+            fullReply = generateLocalVoiceReply(nextHistory, {
               isPublicHome,
               farmerName,
-              preferredLanguage: lang,
               equipmentList,
               myBookings,
-              weather,
-            },
-          }),
-          signal: controller.signal,
-        });
-
-        if (!res.ok || !res.body) {
-          let errMsg = `Server error (${res.status})`;
-          try {
-            const payload = await res.json();
-            if (payload?.error?.message) errMsg = payload.error.message;
-          } catch {
-            // ignore non-JSON body
+            });
+          } else {
+            throw new Error(`Server error (${lastStatus})`);
           }
-          throw new Error(errMsg);
-        }
+        } else {
+          const reader = res.body!.getReader();
+          const decoder = new TextDecoder('utf-8');
+          let buffer = '';
 
-        const reader = res.body.getReader();
-        const decoder = new TextDecoder('utf-8');
-        let buffer = '';
+          while (true) {
+            const { value, done } = await reader.read();
+            if (done) break;
+            buffer += decoder.decode(value, { stream: true });
+            const frames = buffer.split(/\r?\n\r?\n/);
+            buffer = frames.pop() || '';
 
-        while (true) {
-          const { value, done } = await reader.read();
-          if (done) break;
-          buffer += decoder.decode(value, { stream: true });
-          const frames = buffer.split(/\r?\n\r?\n/);
-          buffer = frames.pop() || '';
-
-          for (const frame of frames) {
-            const parsed = parseSseFrame(frame);
-            if (!parsed) continue;
-            if (parsed.event === 'token' && typeof parsed.data?.text === 'string') {
-              fullReply += parsed.data.text;
-              setTurns([...nextHistory, { role: 'assistant', content: fullReply }]);
-            } else if (parsed.event === 'error') {
-              throw new Error(parsed.data?.message || 'Unable to stream reply.');
+            for (const frame of frames) {
+              const parsed = parseSseFrame(frame);
+              if (!parsed) continue;
+              if (parsed.event === 'token' && typeof parsed.data?.text === 'string') {
+                fullReply += parsed.data.text;
+                setTurns([...nextHistory, { role: 'assistant', content: fullReply }]);
+              } else if (parsed.event === 'error') {
+                throw new Error(parsed.data?.message || 'Unable to stream reply.');
+              }
             }
           }
-        }
 
-        if (buffer.trim()) {
-          const parsed = parseSseFrame(buffer);
-          if (parsed?.event === 'token' && typeof parsed.data?.text === 'string') {
-            fullReply += parsed.data.text;
-            setTurns([...nextHistory, { role: 'assistant', content: fullReply }]);
+          if (buffer.trim()) {
+            const parsed = parseSseFrame(buffer);
+            if (parsed?.event === 'token' && typeof parsed.data?.text === 'string') {
+              fullReply += parsed.data.text;
+              setTurns([...nextHistory, { role: 'assistant', content: fullReply }]);
+            }
           }
         }
 
@@ -1038,7 +1228,7 @@ export const SidebarVoiceProvider: React.FC<{ children: React.ReactNode }> = ({ 
             reader.readAsDataURL(blob);
           });
 
-          const res = await fetch(`${API_BASE}/api/voice/transcribe`, {
+          const res = await fetch(`${resolvedApiBaseRef.current}/api/voice/transcribe`, {
             method: 'POST',
             headers: { 'Content-Type': 'application/json' },
             body: JSON.stringify({

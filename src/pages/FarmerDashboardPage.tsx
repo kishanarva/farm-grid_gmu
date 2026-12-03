@@ -51,7 +51,7 @@ export const FarmerDashboardPage: React.FC = () => {
   const [editProfileOpen, setEditProfileOpen] = useState(false);
   const [weather] = useState(() => getSyncedWeather());
   const [latestRequest] = useState(() => getLatestRequestXAI());
-  const [nearbyEquipment] = useState(() => getSharedEquipment().slice(0, 3));
+  const [nearbyEquipment] = useState(() => getSharedEquipment().slice(0, 9));
   const [modalOpen, setModalOpen] = useState(false);
   const [selectedFarmer, setSelectedFarmer] = useState<keyof typeof FARMER_PROFILES>('ramesh');
 
@@ -359,7 +359,13 @@ export const FarmerDashboardPage: React.FC = () => {
                   <span className="tabular-nums">
                     {eq.rating} · {eq.distanceKm} km
                   </span>
-                  <span className="px-2.5 py-0.5 rounded-full bg-success-container text-on-success-container">
+                  <span
+                    className={`px-2.5 py-0.5 rounded-full ${
+                      eq.status === 'Available'
+                        ? 'bg-success-container text-on-success-container'
+                        : 'bg-warning-container text-on-warning-container'
+                    }`}
+                  >
                     {eq.status}
                   </span>
                 </div>

@@ -1,6 +1,7 @@
 import React, { useState } from 'react';
 import { Link, useNavigate } from 'react-router-dom';
 import { HERO_TRACTOR_IMAGE } from '../data/mockData';
+import { setLoggedInFarmer } from '../utils/session';
 
 type AuthMode = 'login' | 'register' | 'forgot';
 type UserRole = 'farmer' | 'owner' | 'admin';
@@ -9,6 +10,8 @@ export const AuthPortalPage: React.FC = () => {
   const navigate = useNavigate();
   const [authMode, setAuthMode] = useState<AuthMode>('login');
   const [role, setRole] = useState<UserRole>('farmer');
+  const [loginInput, setLoginInput] = useState('Ramesh Gowda');
+  const [registerName, setRegisterName] = useState('');
   const [resetSent, setResetSent] = useState(false);
 
   const roleDest: Record<UserRole, string> = {
@@ -19,6 +22,15 @@ export const AuthPortalPage: React.FC = () => {
 
   const handleContinue = (e: React.FormEvent) => {
     e.preventDefault();
+    if (role === 'farmer') {
+      const chosen =
+        authMode === 'register' && registerName.trim()
+          ? registerName.trim()
+          : loginInput.includes('@')
+          ? 'Ramesh Gowda'
+          : loginInput.trim() || 'Ramesh Gowda';
+      setLoggedInFarmer(chosen);
+    }
     navigate(roleDest[role]);
   };
 
@@ -135,7 +147,8 @@ export const AuthPortalPage: React.FC = () => {
                 <input
                   id="login-phone"
                   type="text"
-                  defaultValue="ramesh.patil@farmgrid.in"
+                  value={loginInput}
+                  onChange={(e) => setLoginInput(e.target.value)}
                   className="rounded-lg border-light-outline-variant bg-light-surface-container-low px-4 py-3 text-body-md"
                 />
               </div>
@@ -169,6 +182,8 @@ export const AuthPortalPage: React.FC = () => {
                   <label className="font-label text-label-md">Full Name</label>
                   <input
                     type="text"
+                    value={registerName}
+                    onChange={(e) => setRegisterName(e.target.value)}
                     placeholder="Ramesh Gowda"
                     className="rounded-lg border-light-outline-variant bg-light-surface-container-low px-4 py-2.5 text-body-md"
                   />

@@ -1,0 +1,81 @@
+export interface FarmerBooking {
+  id: string;
+  farmerName: string;
+  equipmentName: string;
+  image: string;
+  dateLabel: string;
+  status: 'Confirmed' | 'Pending' | 'Completed';
+}
+
+const FARMER_KEY = 'farmgrid_logged_in_farmer';
+const BOOKINGS_KEY = 'farmgrid_farmer_bookings';
+
+const DEFAULT_BOOKINGS: FarmerBooking[] = [
+  {
+    id: 'bk-1',
+    farmerName: 'Ramesh Gowda',
+    equipmentName: 'Mahindra 575 DI Tractor',
+    image:
+      'https://lh3.googleusercontent.com/aida/ALJJyrBllc2InvPQNBsW719u_iItgsxVPyuqmK8I2snylIrTyG8EmClGk37IJ9drj2qArDvFfc6_nAa2vX3mFfnnfTHD69p0Xq5wqY7rWDny3uB1aLh85zoddfMMrse_k9rHdr-w2HRFiwv8M32IUVMSnKZCWuD-sku8SNasPQ0Pnc0DYP8hyu0Rm-VsOmKWVWun9ZGo1WO-RX-afsHjpDpHDWI2Jo9TSH-DIl8-FQzmUIQwNH_IUqOeXlO3DVwGF3hSyy4-m-Vf',
+    dateLabel: 'Jun 16, 2026 · 9:00 AM',
+    status: 'Confirmed',
+  },
+  {
+    id: 'bk-2',
+    farmerName: 'Ramesh Gowda',
+    equipmentName: 'Swaraj 744 FE Tractor',
+    image:
+      'https://lh3.googleusercontent.com/aida/ALJJyrAPXFd7OBQRiJaHGWuDwd7sia--ZtgihMsGzVQ5Gur5X47B2a1Qh9KtsXENm9zMVd5Q8PArnQli8969_g796As9G7-J5K3aG4R1HvI6rpN1rsVPT8TDsedY-RDg8c3J6P8KK020cgOjSXtDxyTZ4fcpIVDLUYLWDZ2XazeLlPXTjdEX5bLhfdai1vvL2IIATf2dgOD05xLauyWy3TTeReyVzdsN9LdTywOaMieNSe7WwvQcNTnt-5tX5vC5EToqNNt-gw',
+    dateLabel: 'Jun 17, 2026 · 6:00 AM',
+    status: 'Pending',
+  },
+  {
+    id: 'bk-3',
+    farmerName: 'Ramesh Gowda',
+    equipmentName: 'Combine Harvester X9',
+    image:
+      'https://lh3.googleusercontent.com/aida/ALJJyrCkskQSG8B-fmxFRf9TUe1aWTbfqLlMuU5Hs9Di37KUUOmn_OOf8LqXW2Bukgwqvz-qhqvBq5i-lttHGzHNhUN1uCiRYw4_zgI0iLKNoytoXFPqba9_j-9VrkqIbipPXb8JPMP2M96-6HSDWRUhYRXiIDMN5MpB0k3WvVkim6ABzEC6FntbeQAn7QUZb7oi2dPRR7CqiwLGy4eSPFVvRUg1IdTjbe4fyFvVfhTKP-z12bHKrMoyMETmToy9tB2kmlNa3W9lwg',
+    dateLabel: 'Jun 18, 2026 · 9:00 AM',
+    status: 'Confirmed',
+  },
+  {
+    id: 'bk-4',
+    farmerName: 'Farmer Ravi',
+    equipmentName: 'Combine Harvester X9',
+    image:
+      'https://lh3.googleusercontent.com/aida/ALJJyrCkskQSG8B-fmxFRf9TUe1aWTbfqLlMuU5Hs9Di37KUUOmn_OOf8LqXW2Bukgwqvz-qhqvBq5i-lttHGzHNhUN1uCiRYw4_zgI0iLKNoytoXFPqba9_j-9VrkqIbipPXb8JPMP2M96-6HSDWRUhYRXiIDMN5MpB0k3WvVkim6ABzEC6FntbeQAn7QUZb7oi2dPRR7CqiwLGy4eSPFVvRUg1IdTjbe4fyFvVfhTKP-z12bHKrMoyMETmToy9tB2kmlNa3W9lwg',
+    dateLabel: 'Dec 03, 2026 · 10:00 AM',
+    status: 'Confirmed',
+  },
+];
+
+export function getLoggedInFarmer(): string {
+  return localStorage.getItem(FARMER_KEY) || 'Ramesh Gowda';
+}
+
+export function setLoggedInFarmer(name: string): void {
+  localStorage.setItem(FARMER_KEY, name);
+}
+
+export function getBookingsForFarmer(farmerName: string): FarmerBooking[] {
+  try {
+    const raw = localStorage.getItem(BOOKINGS_KEY);
+    const all: FarmerBooking[] = raw ? JSON.parse(raw) : DEFAULT_BOOKINGS;
+    const normalized = farmerName.trim().toLowerCase();
+    return all.filter((b) => b.farmerName.trim().toLowerCase() === normalized);
+  } catch {
+    return DEFAULT_BOOKINGS.filter(
+      (b) => b.farmerName.trim().toLowerCase() === farmerName.trim().toLowerCase()
+    );
+  }
+}
+
+export function addFarmerBooking(booking: FarmerBooking): void {
+  try {
+    const raw = localStorage.getItem(BOOKINGS_KEY);
+    const all: FarmerBooking[] = raw ? JSON.parse(raw) : [...DEFAULT_BOOKINGS];
+    localStorage.setItem(BOOKINGS_KEY, JSON.stringify([booking, ...all]));
+  } catch {
+    // ignore storage errors
+  }
+}

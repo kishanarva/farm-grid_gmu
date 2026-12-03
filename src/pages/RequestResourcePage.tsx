@@ -1,6 +1,8 @@
 import React, { useMemo, useState } from 'react';
 import { Link } from 'react-router-dom';
 import { DashboardLayout } from '../components/DashboardLayout';
+import { EQUIPMENT_LIST } from '../data/mockData';
+import { addFarmerBooking, getLoggedInFarmer, setLoggedInFarmer } from '../utils/session';
 
 interface WeatherTelemetry {
   cityLabel: string;
@@ -116,7 +118,7 @@ function computeEndTime(startTime: string, durationHours: number): string {
 
 export const RequestResourcePage: React.FC = () => {
   const [resourceType, setResourceType] = useState('Tractor');
-  const [farmerName, setFarmerName] = useState('Farmer Ravi');
+  const [farmerName, setFarmerName] = useState(() => getLoggedInFarmer());
   const [farmName, setFarmName] = useState('Ravi Agro Farms');
   const [locationInput, setLocationInput] = useState('jaipur');
   const [standingCrop, setStandingCrop] = useState('Paddy');
@@ -212,6 +214,15 @@ export const RequestResourcePage: React.FC = () => {
 
   const handleSubmit = (e: React.FormEvent) => {
     e.preventDefault();
+    setLoggedInFarmer(farmerName.trim() || 'Ramesh Gowda');
+    addFarmerBooking({
+      id: `bk-${Date.now()}`,
+      farmerName: farmerName.trim() || 'Ramesh Gowda',
+      equipmentName: `${resourceType} (${standingCrop})`,
+      image: EQUIPMENT_LIST[0].image,
+      dateLabel: `${targetDate} · ${startTime}`,
+      status: 'Pending',
+    });
     setSubmitted(true);
   };
 

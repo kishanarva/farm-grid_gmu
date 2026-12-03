@@ -1,5 +1,7 @@
+import { useEffect } from 'react';
 import { BrowserRouter, Navigate, Route, Routes } from 'react-router-dom';
 import { LanguageProvider } from './i18n/LanguageContext';
+import { syncFromSupabase } from './utils/session';
 import { LandingPage } from './pages/LandingPage';
 import { EquipmentListingPage } from './pages/EquipmentListingPage';
 import { EquipmentDetailsPage } from './pages/EquipmentDetailsPage';
@@ -21,6 +23,10 @@ import { BookingStatusPage } from './pages/BookingStatusPage';
 import { PaymentsPage } from './pages/PaymentsPage';
 
 export function App() {
+  useEffect(() => {
+    void syncFromSupabase();
+  }, []);
+
   return (
     <LanguageProvider>
       <BrowserRouter>

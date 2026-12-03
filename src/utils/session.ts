@@ -1,4 +1,5 @@
 import { EQUIPMENT_LIST, EquipmentItem, PriorityQueueItem } from '../data/mockData';
+import { supabase } from '../lib/supabase';
 
 export interface FarmerBooking {
   id: string;
@@ -57,6 +58,7 @@ export function getLoggedInFarmer(): string {
 
 export function setLoggedInFarmer(name: string): void {
   localStorage.setItem(FARMER_KEY, name);
+  void supabase.from('app_state').upsert({ key: 'loggedInFarmer', value: name });
 }
 
 export function getBookingsForFarmer(farmerName: string): FarmerBooking[] {
@@ -106,6 +108,7 @@ export interface RequestDraft {
 export function saveRequestDraft(draft: RequestDraft): void {
   try {
     localStorage.setItem(REQUEST_DRAFT_KEY, JSON.stringify(draft));
+    void supabase.from('app_state').upsert({ key: 'requestDraft', value: draft });
   } catch {
     // ignore storage errors
   }
@@ -179,6 +182,17 @@ export function saveRoleProfile(
     if (role === 'farmer' && profile.name.trim()) {
       setLoggedInFarmer(profile.name.trim());
     }
+    void supabase.from('profiles').upsert({
+      role,
+      name: profile.name,
+      age: profile.age,
+      phone: profile.phone,
+      email: profile.email,
+      location: profile.location,
+      extra: profile.extra,
+      avatar: profile.avatar,
+      updated_at: new Date().toISOString(),
+    });
   } catch {
     // ignore storage errors
   }
@@ -196,6 +210,7 @@ export function getRequestDraft(): RequestDraft | null {
 export function saveLatestRequestXAI(item: PriorityQueueItem): void {
   try {
     localStorage.setItem(LATEST_REQUEST_XAI_KEY, JSON.stringify(item));
+    void supabase.from('app_state').upsert({ key: 'latestRequestXAI', value: item });
   } catch {
     // ignore storage errors
   }
@@ -236,6 +251,7 @@ export function getSyncedWeather(): WeatherTelemetry {
 export function setSyncedWeather(weather: WeatherTelemetry): void {
   try {
     localStorage.setItem(WEATHER_KEY, JSON.stringify(weather));
+    void supabase.from('app_state').upsert({ key: 'syncedWeather', value: weather });
   } catch {
     // ignore storage errors
   }
@@ -276,6 +292,25 @@ export function addRegisteredEquipment(item: EquipmentItem): void {
     const customRaw = localStorage.getItem(CUSTOM_EQUIPMENT_KEY);
     const custom: EquipmentItem[] = customRaw ? JSON.parse(customRaw) : [];
     localStorage.setItem(CUSTOM_EQUIPMENT_KEY, JSON.stringify([item, ...custom]));
+    void supabase.from('equipment').upsert({
+      id: item.id,
+      name: item.name,
+      category: item.category,
+      category_label: item.categoryLabel,
+      specs: item.specs,
+      horsepower: item.horsepower,
+      fuel_or_drive: item.fuelOrDrive,
+      distance_km: item.distanceKm,
+      price_per_hour: item.pricePerHour,
+      rating: item.rating,
+      reviews: item.reviews,
+      owner: item.owner,
+      owner_village: item.ownerVillage,
+      status: item.status,
+      image: item.image,
+      description: item.description,
+      features: item.features,
+    });
   } catch {
     // ignore storage errors
   }
@@ -289,6 +324,8 @@ export function setEquipmentStatus(id: string, status: EquipmentItem['status']):
       : {};
     statusMap[id] = status;
     localStorage.setItem(EQUIPMENT_STATUS_KEY, JSON.stringify(statusMap));
+    void supabase.from('equipment').update({ status }).eq('id', id);
+    void supabase.from('app_state').upsert({ key: 'equipmentStatusMap', value: statusMap });
   } catch {
     // ignore storage errors
   }
@@ -299,8 +336,96 @@ export function addFarmerBooking(booking: FarmerBooking): void {
     const raw = localStorage.getItem(BOOKINGS_KEY);
     const all: FarmerBooking[] = raw ? JSON.parse(raw) : [...DEFAULT_BOOKINGS];
     localStorage.setItem(BOOKINGS_KEY, JSON.stringify([booking, ...all]));
+    void supabase.from('bookings').upsert({
+      id: booking.id,
+      farmer_name: booking.farmerName,
+      equipment_name: booking.equipmentName,
+      image: booking.image,
+      date_label: booking.dateLabel,
+      status: booking.status,
+    });
   } catch {
     // ignore storage errors
+  }
+}
+
+export async function syncFromSupabase(): Promise<void> {
+  try {
+    const [profilesRes, equipmentRes, bookingsRes, stateRes] = await Promise.all([
+      supabase.from('profiles').select('*'),
+      supabase.from('equipment').select('*').order('created_at', { ascending: false }),
+      supabase.from('bookings').select('*').order('created_at', { ascending: false }),
+      supabase.from('app_state').select('*'),
+    ]);
+
+    if (!profilesRes.error && profilesRes.data && profilesRes.data.length > 0) {
+      const nextProfiles: Record<string, RoleProfile> = {};
+      for (const row of profilesRes.data) {
+        nextProfiles[row.role] = {
+          name: row.name,
+          age: row.age,
+          phone: row.phone,
+          email: row.email,
+          location: row.location,
+          extra: row.extra,
+          avatar: row.avatar || '',
+        };
+      }
+      localStorage.setItem(ROLE_PROFILES_KEY, JSON.stringify(nextProfiles));
+    }
+
+    if (!equipmentRes.error && equipmentRes.data && equipmentRes.data.length > 0) {
+      const mapped: EquipmentItem[] = equipmentRes.data.map((row) => ({
+        id: row.id,
+        name: row.name,
+        category: row.category,
+        categoryLabel: row.category_label,
+        specs: row.specs,
+        horsepower: row.horsepower,
+        fuelOrDrive: row.fuel_or_drive,
+        distanceKm: Number(row.distance_km),
+        pricePerHour: Number(row.price_per_hour),
+        rating: Number(row.rating),
+        reviews: Number(row.reviews),
+        owner: row.owner,
+        ownerVillage: row.owner_village,
+        status: row.status,
+        image: row.image,
+        description: row.description,
+        features: Array.isArray(row.features) ? row.features : [],
+      }));
+      localStorage.setItem(CUSTOM_EQUIPMENT_KEY, JSON.stringify(mapped));
+    }
+
+    if (!bookingsRes.error && bookingsRes.data && bookingsRes.data.length > 0) {
+      const mappedBookings: FarmerBooking[] = bookingsRes.data.map((row) => ({
+        id: row.id,
+        farmerName: row.farmer_name,
+        equipmentName: row.equipment_name,
+        image: row.image,
+        dateLabel: row.date_label,
+        status: row.status,
+      }));
+      localStorage.setItem(BOOKINGS_KEY, JSON.stringify(mappedBookings));
+    }
+
+    if (!stateRes.error && stateRes.data) {
+      for (const row of stateRes.data) {
+        if (row.key === 'loggedInFarmer' && typeof row.value === 'string') {
+          localStorage.setItem(FARMER_KEY, row.value);
+        } else if (row.key === 'syncedWeather') {
+          localStorage.setItem(WEATHER_KEY, JSON.stringify(row.value));
+        } else if (row.key === 'requestDraft') {
+          localStorage.setItem(REQUEST_DRAFT_KEY, JSON.stringify(row.value));
+        } else if (row.key === 'latestRequestXAI') {
+          localStorage.setItem(LATEST_REQUEST_XAI_KEY, JSON.stringify(row.value));
+        } else if (row.key === 'equipmentStatusMap') {
+          localStorage.setItem(EQUIPMENT_STATUS_KEY, JSON.stringify(row.value));
+        }
+      }
+    }
+  } catch {
+    // Graceful fallback to localStorage if offline or tables are not yet created
   }
 }
 

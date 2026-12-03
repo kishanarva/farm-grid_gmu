@@ -44,7 +44,7 @@
       rgba(247, 249, 244, 0.28) 55%,
       rgba(242, 243, 237, 0.16) 100%
     ),
-    url('/farm-bg.jpg');
+    url('/farm-bg.jpg?v=2');
   background-position: center bottom;
   background-size: cover;
   background-attachment: fixed;
@@ -58,9 +58,9 @@
       to bottom,
       #F2F3ED 0%,
       rgba(242, 243, 237, 0.85) 16%,
-      rgba(242, 243, 237, 0) 48%
+      rgba(242, 243, 237, 0) 44%
     ),
-    url('/farm-bg.jpg');
+    url('/farm-bg.jpg?v=2');
   background-position: center bottom;
   background-size: cover;
   background-repeat: no-repeat;

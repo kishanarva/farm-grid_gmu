@@ -358,14 +358,44 @@ export const OwnerDashboardPage: React.FC = () => {
         </div>
       </div>
 
-      <div className="mt-6 rounded-2xl bg-[#E9F5EA]/90 border border-[#16834B]/20 p-3.5">
-        <div className="font-label text-[0.82rem] font-semibold text-[#075C35]">
-          {ownerProfile.name}
+      <button
+        type="button"
+        onClick={() => {
+          setEditProfileOpen(true);
+          setMobileMenuOpen(false);
+        }}
+        className="mt-6 w-full text-left rounded-2xl bg-[#E9F5EA]/90 border border-[#16834B]/20 p-3.5 flex items-center justify-between gap-2.5 hover:bg-[#D7ECD9] transition-colors"
+        title="Edit Owner Profile"
+      >
+        <div className="flex items-center gap-2.5 min-w-0">
+          <span className="w-9 h-9 rounded-full bg-[#075C35] text-white font-bold text-[12px] flex items-center justify-center overflow-hidden shrink-0">
+            {ownerProfile.avatar ? (
+              <img
+                src={ownerProfile.avatar}
+                alt={ownerProfile.name}
+                className="w-full h-full object-cover"
+              />
+            ) : (
+              ownerProfile.name
+                .split(' ')
+                .map((n) => n[0])
+                .join('')
+                .slice(0, 2)
+            )}
+          </span>
+          <div className="min-w-0">
+            <div className="font-label text-[0.82rem] font-semibold text-[#075C35] truncate">
+              {ownerProfile.name}
+            </div>
+            <div className="text-[0.74rem] text-[#718078]">
+              Age {ownerProfile.age} · {vehicles.length} Vehicles
+            </div>
+          </div>
         </div>
-        <div className="text-[0.74rem] text-[#718078]">
-          Age {ownerProfile.age} · {vehicles.length} Vehicles
-        </div>
-      </div>
+        <span className="material-symbols-outlined text-[16px] text-[#075C35] shrink-0">
+          edit
+        </span>
+      </button>
     </div>
   );
 
@@ -441,23 +471,13 @@ export const OwnerDashboardPage: React.FC = () => {
                       </p>
                     </div>
                   </div>
-                  <div className="flex flex-wrap items-center gap-2.5">
-                    <button
-                      type="button"
-                      onClick={() => setEditProfileOpen(true)}
-                      className="inline-flex items-center gap-1.5 px-4 py-2.5 rounded-full border border-[#E5EAE5] bg-white text-[#17251C] font-label text-[13px] font-semibold hover:border-[#16834B] hover:text-[#075C35] transition-colors"
-                    >
-                      <span className="material-symbols-outlined text-[16px]">edit</span>
-                      <span>Edit Profile</span>
-                    </button>
-                    <button
-                      type="button"
-                      onClick={() => setActiveTab('register')}
-                      className="px-5 py-2.5 rounded-full bg-[#075C35] text-white font-label text-[13px] font-semibold hover:bg-[#16834B] transition-colors"
-                    >
-                      + Register Machinery
-                    </button>
-                  </div>
+                  <button
+                    type="button"
+                    onClick={() => setActiveTab('register')}
+                    className="px-5 py-2.5 rounded-full bg-[#075C35] text-white font-label text-[13px] font-semibold hover:bg-[#16834B] transition-colors"
+                  >
+                    + Register Machinery
+                  </button>
                 </div>
 
                 <div className="grid grid-cols-1 sm:grid-cols-3 gap-4 pt-2 border-t border-[#E5EAE5]">

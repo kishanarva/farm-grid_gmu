@@ -1,11 +1,58 @@
-import React, { useRef } from 'react';
+import React, { useEffect, useRef } from 'react';
 import { Link } from 'react-router-dom';
 import { useLanguage } from '../i18n/LanguageContext';
 import { useSidebarVoice } from '../context/SidebarVoiceContext';
 
-export const SidebarVoiceWidget: React.FC = () => {
+export const SidebarVoiceTrigger: React.FC<{ onActivate?: () => void }> = ({ onActivate }) => {
+  const { t } = useLanguage();
+  const { open, isListening, isLoading, isSpeaking, handleTriggerClick } = useSidebarVoice();
+
+  const subtitle = open
+    ? isListening
+      ? 'Listening...'
+      : isLoading
+      ? 'Thinking...'
+      : isSpeaking
+      ? 'Speaking...'
+      : 'Voice active'
+    : t('tapToSpeak');
+
+  return (
+    <button
+      type="button"
+      onClick={() => {
+        onActivate?.();
+        handleTriggerClick();
+      }}
+      className={`mt-6 w-full text-left rounded-2xl border p-3.5 flex items-center gap-3 transition-colors focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[#075C35] ${
+        open
+          ? 'bg-[#D7ECD9] border-[#075C35]/40 shadow-sm'
+          : 'bg-[#E9F5EA]/90 border-[#16834B]/20 hover:bg-[#D7ECD9]'
+      }`}
+    >
+      <span
+        className={`w-9 h-9 rounded-xl text-white flex items-center justify-center shrink-0 transition-colors ${
+          isListening ? 'bg-[#D93025] animate-pulse' : 'bg-[#075C35]'
+        }`}
+      >
+        <span className="material-symbols-outlined text-[18px]">
+          {isListening ? 'graphic_eq' : 'mic'}
+        </span>
+      </span>
+      <div className="min-w-0 flex-1">
+        <div className="font-label text-[0.82rem] font-semibold text-[#075C35] truncate">
+          {t('voiceTitle')}
+        </div>
+        <div className="text-[0.72rem] text-[#526058] truncate">{subtitle}</div>
+      </div>
+    </button>
+  );
+};
+
+export const SidebarVoiceFloatingPanel: React.FC = () => {
   const { t } = useLanguage();
   const inputRef = useRef<HTMLInputElement | null>(null);
+  const bottomRef = useRef<HTMLDivElement | null>(null);
   const {
     open,
     isListening,
@@ -13,6 +60,8 @@ export const SidebarVoiceWidget: React.FC = () => {
     isLoading,
     isSpeaking,
     autoSpeak,
+    aiConnected,
+    aiModel,
     inputValue,
     turns,
     bookedBadge,
@@ -28,8 +77,13 @@ export const SidebarVoiceWidget: React.FC = () => {
     stripMarkdown,
   } = useSidebarVoice();
 
-  const latestUser = [...turns].reverse().find((m) => m.role === 'user');
-  const latestAi = [...turns].reverse().find((m) => m.role === 'assistant');
+  useEffect(() => {
+    if (open) {
+      bottomRef.current?.scrollIntoView({ behavior: 'smooth', block: 'end' });
+    }
+  }, [open, turns, bookedBadge]);
+
+  if (!open) return null;
 
   const statusText = isListening
     ? 'Listening...'
@@ -41,56 +95,53 @@ export const SidebarVoiceWidget: React.FC = () => {
     ? 'Speaking...'
     : t('tapToSpeak');
 
-  if (!open) {
-    return (
-      <button
-        type="button"
-        onClick={handleTriggerClick}
-        className="mt-6 w-full text-left rounded-2xl bg-[#E9F5EA]/90 border border-[#16834B]/20 p-3.5 flex items-center gap-3 hover:bg-[#D7ECD9] transition-colors focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[#075C35]"
-      >
-        <span className="w-9 h-9 rounded-xl bg-[#075C35] text-white flex items-center justify-center shrink-0">
-          <span className="material-symbols-outlined text-[18px]">mic</span>
-        </span>
-        <div className="min-w-0">
-          <div className="font-label text-[0.82rem] font-semibold text-[#075C35]">
-            {t('voiceTitle')}
-          </div>
-          <div className="text-[0.72rem] text-[#718078]">{t('tapToSpeak')}</div>
-        </div>
-      </button>
-    );
-  }
-
   return (
-    <div
+    <section
       data-no-translate="true"
-      className="mt-6 rounded-2xl bg-[#FFFFFF]/95 border border-[#16834B]/30 p-3 flex flex-col gap-2.5 shadow-sm"
+      aria-label="FarmGrid AI Voice Assistant"
+      className="fixed z-50 bottom-3 inset-x-3 sm:inset-x-auto sm:bottom-5 sm:left-5 lg:left-[278px] sm:w-[400px] md:w-[430px] max-h-[82vh] rounded-3xl bg-[#FFFFFF]/95 backdrop-blur-xl border border-[#16834B]/25 shadow-2xl flex flex-col overflow-hidden"
     >
-      <div className="flex items-center justify-between gap-2">
-        <button
-          type="button"
-          onClick={handleTriggerClick}
-          className="flex items-center gap-2.5 min-w-0 text-left group"
-          title={isListening ? 'Stop listening' : 'Tap to speak'}
-        >
-          <span
-            className={`w-8 h-8 rounded-xl text-white flex items-center justify-center shrink-0 transition-colors ${
+      {/* Responsive Header */}
+      <div className="flex items-center justify-between gap-2 px-4 py-3 bg-[#F7F9F4] border-b border-[#E5EAE5]">
+        <div className="flex items-center gap-2.5 min-w-0">
+          <button
+            type="button"
+            onClick={handleTriggerClick}
+            title={isListening ? 'Stop listening' : 'Tap to speak'}
+            className={`w-9 h-9 rounded-xl text-white flex items-center justify-center shrink-0 transition-colors ${
               isListening
                 ? 'bg-[#D93025] animate-pulse'
-                : 'bg-[#075C35] group-hover:bg-[#16834B]'
+                : 'bg-[#075C35] hover:bg-[#16834B]'
             }`}
           >
-            <span className="material-symbols-outlined text-[17px]">
+            <span className="material-symbols-outlined text-[18px]">
               {isListening ? 'graphic_eq' : 'mic'}
             </span>
-          </span>
+          </button>
           <div className="min-w-0">
-            <div className="font-label text-[0.78rem] font-bold text-[#075C35] truncate">
-              {t('voiceTitle')}
+            <div className="flex items-center gap-2">
+              <span className="font-headline text-[0.92rem] font-bold text-[#17251C] truncate">
+                {t('voiceTitle')}
+              </span>
+              <span
+                className={`inline-flex items-center gap-1 px-2 py-0.5 rounded-full text-[10px] font-semibold shrink-0 ${
+                  aiConnected
+                    ? 'bg-[#E9F5EA] text-[#075C35]'
+                    : 'bg-[#F2F3ED] text-[#718078]'
+                }`}
+                title={aiConnected ? `Connected to ${aiModel}` : 'Checking Gemini connection'}
+              >
+                <span
+                  className={`w-1.5 h-1.5 rounded-full ${
+                    aiConnected ? 'bg-[#2FB344]' : 'bg-[#718078]'
+                  }`}
+                />
+                <span>{aiConnected ? 'Gemini' : 'AI'}</span>
+              </span>
             </div>
-            <div className="text-[0.68rem] font-medium text-[#526058] truncate">{statusText}</div>
+            <div className="text-[0.72rem] font-medium text-[#526058]">{statusText}</div>
           </div>
-        </button>
+        </div>
 
         <div className="flex items-center gap-1 shrink-0">
           <button
@@ -98,9 +149,9 @@ export const SidebarVoiceWidget: React.FC = () => {
             onClick={toggleAutoSpeak}
             aria-label={autoSpeak ? 'Mute voice reply' : 'Enable voice reply'}
             title={autoSpeak ? 'Voice output on' : 'Voice output muted'}
-            className="w-7 h-7 rounded-lg hover:bg-[#F2F3ED] text-[#526058] flex items-center justify-center"
+            className="w-8 h-8 rounded-full hover:bg-[#E9F5EA] text-[#526058] hover:text-[#075C35] flex items-center justify-center transition-colors"
           >
-            <span className="material-symbols-outlined text-[16px]">
+            <span className="material-symbols-outlined text-[18px]">
               {autoSpeak ? 'volume_up' : 'volume_off'}
             </span>
           </button>
@@ -108,81 +159,125 @@ export const SidebarVoiceWidget: React.FC = () => {
             type="button"
             onClick={handleClose}
             aria-label="Close voice assistant"
-            className="w-7 h-7 rounded-lg hover:bg-[#F2F3ED] text-[#526058] flex items-center justify-center"
+            className="w-8 h-8 rounded-full hover:bg-[#E9F5EA] text-[#526058] hover:text-[#17251C] flex items-center justify-center transition-colors"
           >
-            <span className="material-symbols-outlined text-[16px]">close</span>
+            <span className="material-symbols-outlined text-[18px]">close</span>
           </button>
         </div>
       </div>
 
-      {(latestUser || latestAi) && (
-        <div className="max-h-40 overflow-y-auto rounded-xl bg-[#F7F9F4] border border-[#E5EAE5] p-2.5 flex flex-col gap-1.5 text-[11.5px] leading-[1.45]">
-          {latestUser && (
-            <div className="text-[#075C35] font-semibold">
-              You: <span className="font-normal text-[#17251C]">{latestUser.content}</span>
-            </div>
-          )}
-          {latestAi && (
-            <div className="flex items-start justify-between gap-2 text-[#526058]">
-              <span>
-                {latestAi.content ? stripMarkdown(cleanDisplayReply(latestAi.content)) : 'Thinking...'}
-              </span>
-              {latestAi.content && (
-                <button
-                  type="button"
-                  onClick={() => speakText(latestAi.content)}
-                  aria-label="Read reply aloud"
-                  title="Read reply aloud"
-                  className="w-6 h-6 rounded-md bg-[#E9F5EA] text-[#075C35] hover:bg-[#D7ECD9] flex items-center justify-center shrink-0"
+      {/* Responsive Scrollable Conversation Area */}
+      <div className="flex-1 min-h-[120px] max-h-[46vh] overflow-y-auto px-4 py-3 flex flex-col gap-2.5 bg-[#FFFFFF]">
+        {turns.length === 0 ? (
+          <div className="my-auto py-4 text-center flex flex-col items-center gap-1.5">
+            <span className="material-symbols-outlined text-[28px] text-[#16834B]">
+              {isListening ? 'graphic_eq' : 'record_voice_over'}
+            </span>
+            <p className="text-[13px] font-medium text-[#17251C]">
+              {isListening ? 'Listening... speak now' : 'Ask FarmGrid AI anything'}
+            </p>
+            <p className="text-[11.5px] text-[#718078]">
+              Try saying &ldquo;Book me a tractor&rdquo; or &ldquo;What tractors are available?&rdquo;
+            </p>
+          </div>
+        ) : (
+          turns.map((turn, idx) => {
+            const isUser = turn.role === 'user';
+            const cleaned = isUser ? turn.content : stripMarkdown(cleanDisplayReply(turn.content));
+            return (
+              <div
+                key={`${turn.role}-${idx}`}
+                className={`flex ${isUser ? 'justify-end' : 'justify-start'}`}
+              >
+                <div
+                  className={`max-w-[88%] rounded-2xl px-3.5 py-2.5 text-[13px] leading-[1.48] ${
+                    isUser
+                      ? 'bg-[#075C35] text-white rounded-br-sm'
+                      : 'bg-[#F7F9F4] text-[#17251C] border border-[#E5EAE5] rounded-bl-sm flex items-start gap-2'
+                  }`}
                 >
-                  <span className="material-symbols-outlined text-[14px]">volume_up</span>
-                </button>
-              )}
-            </div>
-          )}
-          {bookedBadge && (
-            <Link
-              to="/bookings"
-              className="mt-1 inline-flex items-center gap-1 rounded-full bg-[#E9F5EA] px-2 py-0.5 text-[10.5px] font-semibold text-[#075C35] hover:bg-[#D7ECD9] w-fit"
-            >
-              <span className="material-symbols-outlined text-[13px]">check_circle</span>
-              <span>{bookedBadge}</span>
-            </Link>
-          )}
-        </div>
-      )}
+                  <span className="break-words">{cleaned || 'Thinking...'}</span>
+                  {!isUser && turn.content && (
+                    <button
+                      type="button"
+                      onClick={() => speakText(turn.content)}
+                      aria-label="Read reply aloud"
+                      title="Read reply aloud"
+                      className="w-6 h-6 rounded-full bg-[#E9F5EA] text-[#075C35] hover:bg-[#D7ECD9] flex items-center justify-center shrink-0 mt-0.5"
+                    >
+                      <span className="material-symbols-outlined text-[14px]">volume_up</span>
+                    </button>
+                  )}
+                </div>
+              </div>
+            );
+          })
+        )}
+
+        {bookedBadge && (
+          <Link
+            to="/bookings"
+            className="inline-flex items-center gap-1.5 rounded-xl bg-[#E9F5EA] border border-[#16834B]/25 px-3 py-2 text-[12px] font-semibold text-[#075C35] hover:bg-[#D7ECD9] w-fit"
+          >
+            <span className="material-symbols-outlined text-[16px]">check_circle</span>
+            <span>{bookedBadge}</span>
+            <span className="material-symbols-outlined text-[14px]">arrow_forward</span>
+          </Link>
+        )}
+
+        <div ref={bottomRef} />
+      </div>
 
       {error && (
-        <div className="text-[11px] text-[#B3261E] bg-[#FCE8E6] rounded-lg px-2.5 py-1.5 leading-snug">
+        <div className="mx-4 mb-2 text-[11.5px] text-[#B3261E] bg-[#FCE8E6] rounded-xl px-3 py-2 leading-snug">
           {error}
         </div>
       )}
 
+      {/* Responsive Input Bar */}
       <form
         onSubmit={(e) => {
           e.preventDefault();
           if (isListening) stopListening();
           void sendQuery(inputValue);
         }}
-        className="flex items-center gap-1.5"
+        className="p-3 bg-[#F7F9F4] border-t border-[#E5EAE5] flex items-center gap-2"
       >
+        <button
+          type="button"
+          onClick={handleTriggerClick}
+          aria-label={isListening ? 'Stop microphone' : 'Speak with microphone'}
+          className={`w-10 h-10 rounded-full flex items-center justify-center shrink-0 transition-colors ${
+            isListening
+              ? 'bg-[#D93025] text-white animate-pulse'
+              : 'bg-[#E9F5EA] text-[#075C35] hover:bg-[#D7ECD9]'
+          }`}
+        >
+          <span className="material-symbols-outlined text-[19px]">
+            {isListening ? 'stop' : 'mic'}
+          </span>
+        </button>
+
         <input
           ref={inputRef}
           type="text"
           value={inputValue}
           onChange={(e) => setInputValue(e.target.value)}
           placeholder={isListening ? 'Speak now...' : 'Speak or type here...'}
-          className="min-w-0 flex-1 rounded-xl border border-[#DCE4DC] bg-[#F7F9F4] px-2.5 py-1.5 text-[12px] text-[#17251C] placeholder:text-[#718078] focus:border-[#075C35] focus:outline-none"
+          className="min-w-0 flex-1 rounded-full border border-[#DCE4DC] bg-white px-3.5 py-2 text-[13px] text-[#17251C] placeholder:text-[#718078] focus:border-[#075C35] focus:outline-none"
         />
+
         <button
           type="submit"
           disabled={!inputValue.trim() || isLoading}
           aria-label="Send voice query"
-          className="w-7 h-7 rounded-xl bg-[#075C35] text-white flex items-center justify-center shrink-0 disabled:opacity-40 hover:bg-[#16834B] transition-colors"
+          className="w-10 h-10 rounded-full bg-[#075C35] text-white flex items-center justify-center shrink-0 disabled:opacity-40 hover:bg-[#16834B] transition-colors"
         >
-          <span className="material-symbols-outlined text-[15px]">arrow_upward</span>
+          <span className="material-symbols-outlined text-[18px]">arrow_upward</span>
         </button>
       </form>
-    </div>
+    </section>
   );
 };
+
+export const SidebarVoiceWidget = SidebarVoiceTrigger;

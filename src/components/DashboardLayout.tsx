@@ -2,7 +2,7 @@ import React, { useEffect, useState } from 'react';
 import { Link, useLocation } from 'react-router-dom';
 import { useLanguage } from '../i18n/LanguageContext';
 import { LanguageSwitcher } from './LanguageSwitcher';
-import { SidebarVoiceWidget } from './SidebarVoiceWidget';
+import { SidebarVoiceFloatingPanel, SidebarVoiceTrigger } from './SidebarVoiceWidget';
 
 interface DashboardLayoutProps {
   title: string;
@@ -87,7 +87,7 @@ export const DashboardLayout: React.FC<DashboardLayoutProps> = ({
         </div>
       </div>
 
-      <SidebarVoiceWidget />
+      <SidebarVoiceTrigger onActivate={() => setMobileMenuOpen(false)} />
     </div>
   );
 
@@ -146,6 +146,8 @@ export const DashboardLayout: React.FC<DashboardLayoutProps> = ({
 
         <main className="flex-1 p-5 md:p-7 flex flex-col gap-6 w-full">{children}</main>
       </div>
+
+      <SidebarVoiceFloatingPanel />
     </div>
   );
 };

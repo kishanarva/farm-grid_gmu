@@ -64,6 +64,8 @@ interface SidebarVoiceContextValue {
   isLoading: boolean;
   isSpeaking: boolean;
   autoSpeak: boolean;
+  aiConnected: boolean;
+  aiModel: string;
   inputValue: string;
   turns: VoiceTurn[];
   bookedBadge: string;
@@ -78,6 +80,8 @@ interface SidebarVoiceContextValue {
   cleanDisplayReply: (raw: string) => string;
   stripMarkdown: (raw: string) => string;
 }
+
+const API_BASE = String(import.meta.env.VITE_API_BASE_URL ?? '').replace(/\/+$/, '');
 
 const SidebarVoiceContext = createContext<SidebarVoiceContextValue | null>(null);
 
@@ -442,6 +446,8 @@ export const SidebarVoiceProvider: React.FC<{ children: React.ReactNode }> = ({ 
   const [isLoading, setIsLoading] = useState(false);
   const [isSpeaking, setIsSpeaking] = useState(false);
   const [autoSpeak, setAutoSpeak] = useState(true);
+  const [aiConnected, setAiConnected] = useState(false);
+  const [aiModel, setAiModel] = useState('gemini-3.5-flash-lite');
   const [inputValue, setInputValue] = useState('');
   const [turns, setTurns] = useState<VoiceTurn[]>([]);
   const [bookedBadge, setBookedBadge] = useState('');
@@ -464,6 +470,23 @@ export const SidebarVoiceProvider: React.FC<{ children: React.ReactNode }> = ({ 
   useEffect(() => {
     turnsRef.current = turns;
   }, [turns]);
+
+  useEffect(() => {
+    let active = true;
+    fetch(`${API_BASE}/api/health`)
+      .then((r) => (r.ok ? r.json() : null))
+      .then((data) => {
+        if (!active || !data) return;
+        setAiConnected(Boolean(data.aiConfigured));
+        if (data.model) setAiModel(String(data.model));
+      })
+      .catch(() => {
+        if (active) setAiConnected(false);
+      });
+    return () => {
+      active = false;
+    };
+  }, []);
 
   useEffect(() => {
     if (typeof window === 'undefined' || !('speechSynthesis' in window)) return;
@@ -525,7 +548,7 @@ export const SidebarVoiceProvider: React.FC<{ children: React.ReactNode }> = ({ 
   const speakViaServer = useCallback(
     async (clean: string, sessionId: number) => {
       try {
-        const res = await fetch('/api/voice/speak', {
+        const res = await fetch(`${API_BASE}/api/voice/speak`, {
           method: 'POST',
           headers: { 'Content-Type': 'application/json' },
           body: JSON.stringify({
@@ -702,7 +725,7 @@ export const SidebarVoiceProvider: React.FC<{ children: React.ReactNode }> = ({ 
       let fullReply = '';
 
       try {
-        const res = await fetch('/api/chat', {
+        const res = await fetch(`${API_BASE}/api/chat`, {
           method: 'POST',
           headers: {
             'Content-Type': 'application/json',
@@ -859,7 +882,7 @@ export const SidebarVoiceProvider: React.FC<{ children: React.ReactNode }> = ({ 
             reader.readAsDataURL(blob);
           });
 
-          const res = await fetch('/api/voice/transcribe', {
+          const res = await fetch(`${API_BASE}/api/voice/transcribe`, {
             method: 'POST',
             headers: { 'Content-Type': 'application/json' },
             body: JSON.stringify({
@@ -1031,6 +1054,8 @@ export const SidebarVoiceProvider: React.FC<{ children: React.ReactNode }> = ({ 
         isLoading,
         isSpeaking,
         autoSpeak,
+        aiConnected,
+        aiModel,
         inputValue,
         turns,
         bookedBadge,

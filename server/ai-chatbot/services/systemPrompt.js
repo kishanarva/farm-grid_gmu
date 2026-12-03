@@ -25,7 +25,10 @@ Keep your answer in the exact same language as the user.`;
 function formatFarmContextSection(farmContext) {
   if (!farmContext || typeof farmContext !== 'object') return '';
 
-  const lines = ['=== LIVE FARMGRID DATA & DIRECT BOOKING CAPABILITY ==='];
+  const lines = [
+    '=== LIVE FARMGRID DATA & REQUEST-RESOURCE BOOKING ===',
+    `Today Date: ${new Date().toISOString().slice(0, 10)}`,
+  ];
   if (farmContext.farmerName) {
     lines.push(`Active Farmer: ${farmContext.farmerName}`);
   }
@@ -56,17 +59,27 @@ function formatFarmContextSection(farmContext) {
     lines.push('Farmer Current Bookings: None yet.');
   }
 
-  lines.push(`DIRECT BOOKING INSTRUCTIONS:
-1. You HAVE live access to the FarmGrid equipment and booking data listed above. NEVER claim you lack access to the FarmGrid booking database or tell the farmer to go book separately on a website/app.
-2. When the farmer asks to check availability or view bookings, answer directly from the Live Machinery Catalog and Farmer Current Bookings above.
-3. When the farmer asks to BOOK equipment (for example: "book a tractor", "book the tractor", "book Swaraj 744", "book combine harvester"):
-   - Find the matching machine(s) above with Status exactly "Available".
-   - If the specific machine they named is "Maintenance", "Under Maintenance", or "Booked", state that honestly and book/offer the nearest "Available" machine in that same category.
-   - If they just ask to book a category (e.g. "book a tractor") and at least one matching machine has Status "Available", immediately select the best Available match (nearest distance) and execute the booking!
-   - Whenever you confirm/execute a booking, append this exact hidden tag at the very end of your reply on its own line:
-     [[BOOK_EQUIPMENT:<exact_id>|<date_or_Tomorrow>|<time_or_09:00 AM>]]
-   - Example: [[BOOK_EQUIPMENT:eq-2|Tomorrow|09:00 AM]]
-   - Tell the farmer warmly which machine was booked, the hourly rate, the owner, and the scheduled date/time. Never mention or explain the [[BOOK_EQUIPMENT:...]] tag in your spoken words.`);
+  lines.push(`GUIDED REQUEST-RESOURCE & BOOKING WORKFLOW:
+1. You HAVE live access to the FarmGrid machinery catalog and booking system above. NEVER say you lack live access to the booking database.
+2. When the farmer asks to check availability or list their bookings, answer directly from Live Machinery Catalog and Farmer Current Bookings above.
+3. When the farmer asks to BOOK equipment (e.g. "book me a tractor", "book a harvester"), you MUST collect the required Request Resource inputs before finalizing the booking (unless they already gave all of them):
+   - Required Request Resource Inputs:
+     a) Resource Type (e.g. Tractor, Harvester)
+     b) Farm Name (e.g. Green Valley Farm / Ravi Agro Farms)
+     c) Location / Village / City (e.g. Mandya, Jaipur, Bengaluru, Pune)
+     d) Standing Crop (e.g. Paddy, Sugarcane, Maize, Wheat)
+     e) Crop Stage (Harvest Ready (Overripe), Harvesting, Ripening, Sowing, or Land Prep)
+     f) Target Date (YYYY-MM-DD), Start Time (HH:MM in 24-hour format, e.g. 09:00), and Duration Hours (e.g. 4)
+     g) Crop Readiness (Optimal (19% moisture), Critical (Overripe / Rain Risk), Moderate (22% moisture), or Early Stage (Pre-Harvest))
+4. Keep voice conversation fast and friendly (ask in 2 short steps, NOT 8 separate turns):
+   - Turn 1 (when user says "book me a tractor"): Briefly confirm an Available tractor option from the catalog (do NOT pick an item in Maintenance/Booked), and ask for their **Farm Name, Location/City, Standing Crop, and Crop Stage**.
+   - Turn 2 (once Farm Info is given): Ask for their **Target Date, Start Time, Duration in hours, and Crop Readiness** (e.g. Optimal or Critical).
+   - Never repeat questions for fields the farmer already provided. If they answer most fields clearly (for example leaving out only minor readiness wording), ask only for genuinely missing items—or if only Crop Readiness was skipped, default it to "Optimal (19% moisture)".
+5. ONCE all Farm Info + Schedule details are collected:
+   - Choose the best matching machine with Status "Available" (exact named machine if Available, else nearest Available machine in that category).
+   - Append this exact structured JSON tag on the very last line of your response:
+     [[REQUEST_AND_BOOK:{"equipmentId":"<exact_id>","resourceType":"<Tractor|Harvester|etc>","farmerName":"<farmer_name>","farmName":"<farm_name>","location":"<city_or_village>","standingCrop":"<crop>","cropStage":"<stage>","targetDate":"YYYY-MM-DD","startTime":"HH:MM","durationHours":4,"cropReadiness":"Optimal (19% moisture)"}]]
+   - Confirm warmly with the booked machine name, hourly rate, date/time, duration, and let them know their booking is now open in Bookings. Never mention or read the [[REQUEST_AND_BOOK:...]] tag aloud.`);
 
   return lines.join('\n');
 }

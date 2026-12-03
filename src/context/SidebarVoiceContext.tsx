@@ -1,0 +1,882 @@
+import React, { createContext, useCallback, useContext, useEffect, useRef, useState } from 'react';
+import { useNavigate } from 'react-router-dom';
+import { PRIORITY_QUEUE } from '../data/mockData';
+import { useLanguage } from '../i18n/LanguageContext';
+import {
+  addFarmerBooking,
+  getBookingsForFarmer,
+  getLoggedInFarmer,
+  getSharedEquipment,
+  getSyncedWeather,
+  saveLatestRequestXAI,
+  saveRequestDraft,
+  setEquipmentStatus,
+  setLoggedInFarmer,
+  setSyncedWeather,
+  WeatherTelemetry,
+} from '../utils/session';
+
+export interface VoiceTurn {
+  role: 'user' | 'assistant';
+  content: string;
+}
+
+interface SpeechRecognitionAlt {
+  transcript: string;
+}
+
+interface SpeechRecognitionResultItem {
+  isFinal: boolean;
+  length: number;
+  [index: number]: SpeechRecognitionAlt;
+}
+
+interface SpeechRecognitionEventLike {
+  resultIndex: number;
+  results: {
+    length: number;
+    [index: number]: SpeechRecognitionResultItem;
+  };
+}
+
+interface SpeechRecognitionErrorEventLike {
+  error?: string;
+}
+
+interface SpeechRecognitionLike {
+  lang: string;
+  interimResults: boolean;
+  continuous: boolean;
+  maxAlternatives: number;
+  onstart: (() => void) | null;
+  onresult: ((ev: SpeechRecognitionEventLike) => void) | null;
+  onerror: ((ev: SpeechRecognitionErrorEventLike) => void) | null;
+  onend: (() => void) | null;
+  start: () => void;
+  stop: () => void;
+  abort: () => void;
+}
+
+interface SidebarVoiceContextValue {
+  open: boolean;
+  isListening: boolean;
+  isTranscribing: boolean;
+  isLoading: boolean;
+  isSpeaking: boolean;
+  autoSpeak: boolean;
+  inputValue: string;
+  turns: VoiceTurn[];
+  bookedBadge: string;
+  error: string;
+  setInputValue: (val: string) => void;
+  toggleAutoSpeak: () => void;
+  handleTriggerClick: () => void;
+  stopListening: () => void;
+  handleClose: () => void;
+  sendQuery: (query: string) => Promise<void>;
+  cleanDisplayReply: (raw: string) => string;
+  stripMarkdown: (raw: string) => string;
+}
+
+const SidebarVoiceContext = createContext<SidebarVoiceContextValue | null>(null);
+
+const LANG_TO_SPEECH_CODE: Record<string, string> = {
+  en: 'en-IN',
+  hi: 'hi-IN',
+  kn: 'kn-IN',
+  ta: 'ta-IN',
+  te: 'te-IN',
+  ml: 'ml-IN',
+  mr: 'mr-IN',
+  bn: 'bn-IN',
+  gu: 'gu-IN',
+  pa: 'pa-IN',
+  or: 'or-IN',
+  as: 'as-IN',
+  ur: 'ur-IN',
+};
+
+const PRESET_WEATHER: Record<string, WeatherTelemetry> = {
+  jaipur: {
+    cityLabel: 'JAIPUR, RAJASTHAN',
+    tempC: 24,
+    condition: 'Clear',
+    rainProb: 0,
+    humidity: 34,
+    windKmh: 3.3,
+    status: 'OPTIMAL',
+    criticality: 'MANAGEABLE',
+    decision: 'Weather conditions analysed. Clear dry window ideal for field operations.',
+    rainWindow: 'N/A',
+    weatherBonus: 0,
+  },
+  mandya: {
+    cityLabel: 'MANDYA, KARNATAKA',
+    tempC: 28,
+    condition: 'Partly Cloudy',
+    rainProb: 82,
+    humidity: 77,
+    windKmh: 12.4,
+    status: 'HIGH RISK',
+    criticality: 'CRITICAL',
+    decision: 'Heavy rainfall expected within 48 hours. Immediate harvest dispatch advised.',
+    rainWindow: 'Within 48h (82% prob)',
+    weatherBonus: 28,
+  },
+  bengaluru: {
+    cityLabel: 'BENGALURU, KARNATAKA',
+    tempC: 26,
+    condition: 'Light Showers',
+    rainProb: 64,
+    humidity: 71,
+    windKmh: 14.0,
+    status: 'MODERATE',
+    criticality: 'MANAGEABLE',
+    decision: 'Scattered evening showers predicted. Morning dispatch window recommended.',
+    rainWindow: 'Next 24h (64% prob)',
+    weatherBonus: 15,
+  },
+  pune: {
+    cityLabel: 'PUNE, MAHARASHTRA',
+    tempC: 29,
+    condition: 'Sunny',
+    rainProb: 12,
+    humidity: 42,
+    windKmh: 8.2,
+    status: 'OPTIMAL',
+    criticality: 'MANAGEABLE',
+    decision: 'Dry conditions with steady breeze. Standard scheduling applies.',
+    rainWindow: 'N/A',
+    weatherBonus: 0,
+  },
+  ludhiana: {
+    cityLabel: 'LUDHIANA, PUNJAB',
+    tempC: 31,
+    condition: 'Clear',
+    rainProb: 5,
+    humidity: 38,
+    windKmh: 6.5,
+    status: 'OPTIMAL',
+    criticality: 'MANAGEABLE',
+    decision: 'Clear sky and low humidity. Optimal window for combine harvesting.',
+    rainWindow: 'N/A',
+    weatherBonus: 0,
+  },
+};
+
+function getSpeechCtor(): (new () => SpeechRecognitionLike) | null {
+  if (typeof window === 'undefined') return null;
+  const win = window as unknown as {
+    SpeechRecognition?: new () => SpeechRecognitionLike;
+    webkitSpeechRecognition?: new () => SpeechRecognitionLike;
+  };
+  return win.SpeechRecognition || win.webkitSpeechRecognition || null;
+}
+
+function cleanDisplayReply(raw: string): string {
+  return raw
+    .replace(/\[\[REQUEST_AND_BOOK:[\s\S]*?\]\]/g, '')
+    .replace(/\[\[REQUEST_AND_BOOK:[\s\S]*$/g, '')
+    .replace(/\[\[BOOK_EQUIPMENT:[^\]]*\]\]/g, '')
+    .replace(/\[\[BOOK_EQUIPMENT:[^\]]*$/g, '')
+    .trim();
+}
+
+function stripMarkdown(raw: string): string {
+  return cleanDisplayReply(raw)
+    .replace(/```[\s\S]*?```/g, ' ')
+    .replace(/`([^`]+)`/g, '$1')
+    .replace(/[*_~#>]+/g, '')
+    .replace(/\[([^\]]+)\]\([^)]+\)/g, '$1')
+    .replace(/\s+/g, ' ')
+    .trim();
+}
+
+function parseSseFrame(
+  rawFrame: string
+): { event: string; data: { text?: string; message?: string } } | null {
+  let eventName = 'message';
+  const dataLines: string[] = [];
+
+  for (const line of rawFrame.split(/\r?\n/)) {
+    if (!line || line.startsWith(':')) continue;
+    if (line.startsWith('event:')) {
+      eventName = line.slice(6).trim();
+    } else if (line.startsWith('data:')) {
+      dataLines.push(line.slice(5).trimStart());
+    }
+  }
+
+  if (dataLines.length === 0) return null;
+  const dataStr = dataLines.join('\n');
+  try {
+    return { event: eventName, data: JSON.parse(dataStr) };
+  } catch {
+    return { event: eventName, data: { text: dataStr } };
+  }
+}
+
+function resolveWeatherForLocation(locationStr: string): WeatherTelemetry {
+  const clean = locationStr.trim().toLowerCase();
+  for (const [key, preset] of Object.entries(PRESET_WEATHER)) {
+    if (clean.includes(key)) return preset;
+  }
+  const current = getSyncedWeather();
+  if (!clean) return current;
+  return {
+    ...current,
+    cityLabel: locationStr.trim().toUpperCase(),
+  };
+}
+
+interface RequestAndBookPayload {
+  equipmentId?: string;
+  resourceType?: string;
+  farmerName?: string;
+  farmName?: string;
+  location?: string;
+  standingCrop?: string;
+  cropStage?: string;
+  targetDate?: string;
+  startTime?: string;
+  durationHours?: number;
+  cropReadiness?: string;
+}
+
+function executeVoiceBooking(replyText: string): string | null {
+  const reqMatch = replyText.match(/\[\[REQUEST_AND_BOOK:(\{[\s\S]*?\})\]\]/);
+  if (reqMatch) {
+    try {
+      const payload = JSON.parse(reqMatch[1]) as RequestAndBookPayload;
+      const equipment = getSharedEquipment();
+      const resourceType = payload.resourceType || 'Tractor';
+      const keyword = resourceType.toLowerCase().split(' ')[0];
+
+      const chosen =
+        equipment.find((e) => e.id === payload.equipmentId && e.status === 'Available') ||
+        equipment.find(
+          (e) =>
+            e.status === 'Available' &&
+            (e.category.toLowerCase().includes(keyword) ||
+              e.name.toLowerCase().includes(keyword))
+        ) ||
+        equipment.find((e) => e.id === payload.equipmentId) ||
+        equipment.find((e) => e.status === 'Available') ||
+        equipment[0];
+
+      if (!chosen) return null;
+
+      const cleanFarmer = payload.farmerName?.trim() || getLoggedInFarmer();
+      const farmName = payload.farmName?.trim() || `${cleanFarmer}'s Farm`;
+      const locationInput = payload.location?.trim() || 'mandya';
+      const standingCrop = payload.standingCrop?.trim() || 'Paddy';
+      const cropStage = payload.cropStage?.trim() || 'Harvesting';
+      const targetDate =
+        payload.targetDate?.trim() || new Date(Date.now() + 86400000).toISOString().slice(0, 10);
+      const startTime = payload.startTime?.trim() || '09:00';
+      const durationHours = Math.max(1, Number(payload.durationHours || 4));
+      const cropReadiness = payload.cropReadiness?.trim() || 'Optimal (19% moisture)';
+
+      const weather = resolveWeatherForLocation(locationInput);
+      setSyncedWeather(weather);
+      setLoggedInFarmer(cleanFarmer);
+
+      saveRequestDraft({
+        resourceType,
+        farmerName: cleanFarmer,
+        farmName,
+        locationInput,
+        standingCrop,
+        cropStage,
+        targetDate,
+        startTime,
+        durationHours,
+        cropReadiness,
+      });
+
+      const stageBonus =
+        cropStage.includes('Overripe') || cropStage === 'Harvesting'
+          ? 22
+          : cropStage === 'Ripening'
+          ? 14
+          : 8;
+      const readinessBonus = cropReadiness.startsWith('Critical')
+        ? 10
+        : cropReadiness.startsWith('Optimal')
+        ? 5
+        : 0;
+      const totalPriorityScore = Math.min(99, 40 + weather.weatherBonus + stageBonus + readinessBonus);
+      const matchingQueue = PRIORITY_QUEUE.filter((item) =>
+        item.machinery.toLowerCase().includes(keyword)
+      );
+      const queueToCompare = matchingQueue.length > 0 ? matchingQueue : PRIORITY_QUEUE;
+      const outranked = queueToCompare.filter((item) => totalPriorityScore >= item.score).length;
+      const projectedRank = queueToCompare.length - outranked + 1;
+      const availableUnits = equipment.filter(
+        (eq) =>
+          eq.status === 'Available' &&
+          (eq.categoryLabel.toLowerCase().includes(keyword) || eq.name.toLowerCase().includes(keyword))
+      ).length;
+      const probability = Math.min(
+        98,
+        Math.max(
+          28,
+          Math.round(
+            totalPriorityScore * 0.55 +
+              Math.round((outranked / queueToCompare.length) * 30) +
+              Math.min(18, availableUnits * 6)
+          )
+        )
+      );
+
+      const dateLabel = `${targetDate} · ${startTime} (${durationHours} hrs)`;
+      addFarmerBooking({
+        id: `bk-${Date.now()}`,
+        farmerName: cleanFarmer,
+        equipmentName: `${chosen.name} (${standingCrop})`,
+        image: chosen.image,
+        dateLabel,
+        status: probability >= 80 ? 'Confirmed' : 'Pending',
+      });
+      setEquipmentStatus(chosen.id, 'Booked Today');
+
+      saveLatestRequestXAI({
+        id: 'latest-request',
+        rank: projectedRank,
+        farmer: cleanFarmer,
+        village: weather.cityLabel,
+        machinery: resourceType,
+        cropStage: `${standingCrop} · ${cropStage}`,
+        areaAcres: durationHours,
+        weatherRisk: `${weather.status} (${weather.rainProb}% Rain)`,
+        weatherSeverity:
+          weather.status === 'HIGH RISK'
+            ? 'high'
+            : weather.status === 'MODERATE'
+            ? 'moderate'
+            : 'low',
+        urgency:
+          totalPriorityScore >= 85
+            ? 'Critical'
+            : totalPriorityScore >= 70
+            ? 'High'
+            : 'Medium',
+        score: totalPriorityScore,
+        reasonShort: `${standingCrop} at ${cropStage} in ${weather.cityLabel}; ${probability}% dispatch chance.`,
+        status: probability >= 80 ? 'Dispatching' : 'Queued',
+        aiSummary: `You got ${totalPriorityScore} out of 100 points (Rank #${projectedRank} of ${queueToCompare.length + 1}) for ${chosen.name}. In ${weather.cityLabel}, the rain chance is ${weather.rainProb}%. Your ${standingCrop} crop is at "${cropStage}" (${cropReadiness}) for ${targetDate} at ${startTime}.`,
+        factors: {
+          weather: {
+            pct: Math.round((weather.weatherBonus / Math.max(1, totalPriorityScore)) * 100),
+            pts: weather.weatherBonus,
+            note: `Weather in ${weather.cityLabel} is ${weather.condition} (${weather.rainProb}% rain).`,
+          },
+          crop: {
+            pct: Math.round((stageBonus / Math.max(1, totalPriorityScore)) * 100),
+            pts: stageBonus,
+            note: `${standingCrop} crop is at "${cropStage}" stage.`,
+          },
+          area: {
+            pct: Math.round(((40 + readinessBonus) / Math.max(1, totalPriorityScore)) * 100),
+            pts: 40 + readinessBonus,
+            note: `Base score (40 pts) plus crop condition "${cropReadiness}".`,
+          },
+          wait: {
+            pct: 10,
+            pts: weather.weatherBonus > 0 ? 10 : 0,
+            note: `Scheduled for ${durationHours} hours on ${targetDate}.`,
+          },
+        },
+        increasingFactors: [
+          { label: `Crop stage: ${cropStage}`, pts: `+${stageBonus} pts` },
+          { label: `Crop condition: ${cropReadiness}`, pts: `+${readinessBonus} pts` },
+        ],
+        decreasingFactors: [],
+      });
+
+      window.dispatchEvent(new CustomEvent('farmgrid:data-updated'));
+      return `${chosen.name} (${dateLabel})`;
+    } catch {
+      return null;
+    }
+  }
+
+  const legacyMatch = replyText.match(/\[\[BOOK_EQUIPMENT:([^|\]]+)\|?([^|\]]*)\|?([^\]]*)\]\]/);
+  if (legacyMatch) {
+    const targetId = legacyMatch[1].trim();
+    const datePart = (legacyMatch[2] || 'Tomorrow').trim();
+    const timePart = (legacyMatch[3] || '09:00 AM').trim();
+    const equipment = getSharedEquipment();
+    const chosen =
+      equipment.find((e) => e.id === targetId && e.status === 'Available') ||
+      equipment.find((e) => e.id === targetId) ||
+      equipment.find((e) => e.category === 'tractor' && e.status === 'Available');
+    if (!chosen) return null;
+
+    const farmerName = getLoggedInFarmer();
+    const dateLabel = `${datePart} · ${timePart}`;
+    addFarmerBooking({
+      id: `bk-${Date.now()}`,
+      farmerName,
+      equipmentName: chosen.name,
+      image: chosen.image,
+      dateLabel,
+      status: 'Confirmed',
+    });
+    setEquipmentStatus(chosen.id, 'Booked Today');
+    window.dispatchEvent(new CustomEvent('farmgrid:data-updated'));
+    return `${chosen.name} (${dateLabel})`;
+  }
+
+  return null;
+}
+
+export const SidebarVoiceProvider: React.FC<{ children: React.ReactNode }> = ({ children }) => {
+  const { lang } = useLanguage();
+  const navigate = useNavigate();
+
+  const [open, setOpen] = useState(false);
+  const [isListening, setIsListening] = useState(false);
+  const [isTranscribing, setIsTranscribing] = useState(false);
+  const [isLoading, setIsLoading] = useState(false);
+  const [isSpeaking, setIsSpeaking] = useState(false);
+  const [autoSpeak, setAutoSpeak] = useState(true);
+  const [inputValue, setInputValue] = useState('');
+  const [turns, setTurns] = useState<VoiceTurn[]>([]);
+  const [bookedBadge, setBookedBadge] = useState('');
+  const [error, setError] = useState('');
+
+  const recognitionRef = useRef<SpeechRecognitionLike | null>(null);
+  const recorderRef = useRef<MediaRecorder | null>(null);
+  const streamRef = useRef<MediaStream | null>(null);
+  const abortRef = useRef<AbortController | null>(null);
+  const convIdRef = useRef<string>(`voice-${Date.now()}`);
+  const cancelledRef = useRef(false);
+  const turnsRef = useRef<VoiceTurn[]>(turns);
+
+  useEffect(() => {
+    turnsRef.current = turns;
+  }, [turns]);
+
+  const speechCode = LANG_TO_SPEECH_CODE[lang] || 'en-IN';
+
+  const stopSpeaking = useCallback(() => {
+    if (typeof window !== 'undefined' && 'speechSynthesis' in window) {
+      window.speechSynthesis.cancel();
+    }
+    setIsSpeaking(false);
+  }, []);
+
+  const speakText = useCallback(
+    (text: string) => {
+      if (!autoSpeak || typeof window === 'undefined' || !('speechSynthesis' in window)) return;
+      const clean = stripMarkdown(text);
+      if (!clean) return;
+
+      window.speechSynthesis.cancel();
+      const utterance = new SpeechSynthesisUtterance(clean);
+      utterance.lang = speechCode;
+      utterance.rate = 1;
+      utterance.onstart = () => setIsSpeaking(true);
+      utterance.onend = () => setIsSpeaking(false);
+      utterance.onerror = () => setIsSpeaking(false);
+      window.speechSynthesis.speak(utterance);
+    },
+    [autoSpeak, speechCode]
+  );
+
+  const sendQuery = useCallback(
+    async (rawQuery: string) => {
+      const text = rawQuery.trim();
+      if (!text || isLoading) return;
+
+      setError('');
+      setBookedBadge('');
+      setInputValue('');
+      stopSpeaking();
+
+      const farmerName = getLoggedInFarmer();
+      const equipmentList = getSharedEquipment().map((e) => ({
+        id: e.id,
+        name: e.name,
+        category: e.category,
+        pricePerHour: e.pricePerHour,
+        distanceKm: e.distanceKm,
+        owner: e.owner,
+        status: e.status,
+      }));
+      const myBookings = getBookingsForFarmer(farmerName).map((b) => ({
+        equipmentName: b.equipmentName,
+        dateLabel: b.dateLabel,
+        status: b.status,
+      }));
+      const weather = getSyncedWeather();
+
+      const nextHistory: VoiceTurn[] = [...turnsRef.current, { role: 'user', content: text }];
+      setTurns([...nextHistory, { role: 'assistant', content: '' }]);
+      setIsLoading(true);
+
+      abortRef.current?.abort();
+      const controller = new AbortController();
+      abortRef.current = controller;
+
+      let fullReply = '';
+
+      try {
+        const res = await fetch('/api/chat', {
+          method: 'POST',
+          headers: {
+            'Content-Type': 'application/json',
+            Accept: 'text/event-stream',
+          },
+          body: JSON.stringify({
+            conversationId: convIdRef.current,
+            voiceMode: true,
+            messages: nextHistory,
+            farmContext: {
+              farmerName,
+              equipmentList,
+              myBookings,
+              weather,
+            },
+          }),
+          signal: controller.signal,
+        });
+
+        if (!res.ok || !res.body) {
+          let errMsg = `Server error (${res.status})`;
+          try {
+            const payload = await res.json();
+            if (payload?.error?.message) errMsg = payload.error.message;
+          } catch {
+            // ignore non-JSON body
+          }
+          throw new Error(errMsg);
+        }
+
+        const reader = res.body.getReader();
+        const decoder = new TextDecoder('utf-8');
+        let buffer = '';
+
+        while (true) {
+          const { value, done } = await reader.read();
+          if (done) break;
+          buffer += decoder.decode(value, { stream: true });
+          const frames = buffer.split(/\r?\n\r?\n/);
+          buffer = frames.pop() || '';
+
+          for (const frame of frames) {
+            const parsed = parseSseFrame(frame);
+            if (!parsed) continue;
+            if (parsed.event === 'token' && typeof parsed.data?.text === 'string') {
+              fullReply += parsed.data.text;
+              setTurns([...nextHistory, { role: 'assistant', content: fullReply }]);
+            } else if (parsed.event === 'error') {
+              throw new Error(parsed.data?.message || 'Unable to stream reply.');
+            }
+          }
+        }
+
+        if (buffer.trim()) {
+          const parsed = parseSseFrame(buffer);
+          if (parsed?.event === 'token' && typeof parsed.data?.text === 'string') {
+            fullReply += parsed.data.text;
+            setTurns([...nextHistory, { role: 'assistant', content: fullReply }]);
+          }
+        }
+
+        if (fullReply.trim()) {
+          const bookedLabel = executeVoiceBooking(fullReply);
+          const visibleReply = cleanDisplayReply(fullReply);
+          setTurns([...nextHistory, { role: 'assistant', content: visibleReply }]);
+          speakText(visibleReply);
+
+          if (bookedLabel) {
+            setBookedBadge(`Booked: ${bookedLabel}`);
+            navigate('/bookings');
+          }
+        }
+      } catch (err) {
+        if ((err as Error)?.name !== 'AbortError') {
+          setError((err as Error)?.message || 'Unable to reach FarmGrid AI.');
+          setTurns(nextHistory);
+        }
+      } finally {
+        setIsLoading(false);
+      }
+    },
+    [isLoading, navigate, speakText, stopSpeaking]
+  );
+
+  const stopMediaTracks = useCallback(() => {
+    if (streamRef.current) {
+      for (const track of streamRef.current.getTracks()) {
+        track.stop();
+      }
+      streamRef.current = null;
+    }
+    recorderRef.current = null;
+  }, []);
+
+  const stopListening = useCallback(() => {
+    cancelledRef.current = false;
+    if (recognitionRef.current) {
+      try {
+        recognitionRef.current.stop();
+      } catch {
+        // ignore
+      }
+    }
+    if (recorderRef.current && recorderRef.current.state === 'recording') {
+      try {
+        recorderRef.current.stop();
+      } catch {
+        stopMediaTracks();
+      }
+    }
+  }, [stopMediaTracks]);
+
+  const startServerRecording = useCallback(async () => {
+    if (
+      typeof navigator === 'undefined' ||
+      !navigator.mediaDevices?.getUserMedia ||
+      typeof window === 'undefined' ||
+      typeof window.MediaRecorder === 'undefined'
+    ) {
+      setError('Microphone not available. Type your response below.');
+      return;
+    }
+
+    try {
+      const stream = await navigator.mediaDevices.getUserMedia({ audio: true });
+      streamRef.current = stream;
+      const chunks: BlobPart[] = [];
+      const recorder = new MediaRecorder(stream);
+      recorderRef.current = recorder;
+      const startedAt = Date.now();
+
+      recorder.ondataavailable = (ev) => {
+        if (ev.data.size > 0) chunks.push(ev.data);
+      };
+
+      recorder.onstop = async () => {
+        setIsListening(false);
+        stopMediaTracks();
+        if (cancelledRef.current || chunks.length === 0) return;
+
+        const blob = new Blob(chunks, { type: recorder.mimeType || 'audio/webm' });
+        const durationSeconds = Math.max(1, Math.round((Date.now() - startedAt) / 1000));
+        setIsTranscribing(true);
+
+        try {
+          const base64 = await new Promise<string>((resolve, reject) => {
+            const reader = new FileReader();
+            reader.onload = () => {
+              const s = String(reader.result || '');
+              const idx = s.indexOf(',');
+              resolve(idx >= 0 ? s.slice(idx + 1) : '');
+            };
+            reader.onerror = () => reject(new Error('Failed to read audio.'));
+            reader.readAsDataURL(blob);
+          });
+
+          const res = await fetch('/api/voice/transcribe', {
+            method: 'POST',
+            headers: { 'Content-Type': 'application/json' },
+            body: JSON.stringify({
+              audioBase64: base64,
+              mimeType: blob.type || 'audio/webm',
+              durationSeconds,
+              language: speechCode,
+            }),
+          });
+          const payload = await res.json().catch(() => null);
+          if (!res.ok) {
+            throw new Error(payload?.error?.message || 'Voice transcription failed.');
+          }
+          const transcript = String(payload?.text || '').trim();
+          if (transcript) {
+            void sendQuery(transcript);
+          } else {
+            setError('No speech detected. Tap mic or type below.');
+          }
+        } catch (err) {
+          setError((err as Error)?.message || 'Voice input failed. Type below.');
+        } finally {
+          setIsTranscribing(false);
+        }
+      };
+
+      setError('');
+      setIsListening(true);
+      recorder.start();
+    } catch {
+      stopMediaTracks();
+      setIsListening(false);
+      setError('Allow microphone access or type your response below.');
+    }
+  }, [sendQuery, speechCode, stopMediaTracks]);
+
+  const startListening = useCallback(() => {
+    if (isListening || isTranscribing || isLoading) return;
+    stopSpeaking();
+    setError('');
+    cancelledRef.current = false;
+
+    const SpeechCtor = getSpeechCtor();
+    if (!SpeechCtor) {
+      void startServerRecording();
+      return;
+    }
+
+    try {
+      const recognition = new SpeechCtor();
+      recognition.lang = speechCode;
+      recognition.interimResults = true;
+      recognition.continuous = false;
+      recognition.maxAlternatives = 1;
+
+      let committed = '';
+      let interim = '';
+
+      recognition.onstart = () => {
+        setIsListening(true);
+      };
+
+      recognition.onresult = (ev) => {
+        interim = '';
+        for (let i = ev.resultIndex; i < ev.results.length; i += 1) {
+          const r = ev.results[i];
+          const text = r[0]?.transcript || '';
+          if (r.isFinal) {
+            committed = `${committed} ${text}`.trim();
+          } else {
+            interim = `${interim} ${text}`.trim();
+          }
+        }
+        setInputValue(`${committed} ${interim}`.trim());
+      };
+
+      recognition.onerror = (ev) => {
+        setIsListening(false);
+        if (ev.error === 'not-allowed' || ev.error === 'service-not-allowed') {
+          setError('Microphone permission denied. Type your response below.');
+        } else if (ev.error === 'no-speech') {
+          setError('No speech detected. Tap mic to try again.');
+        } else {
+          setError('Could not capture voice. Tap mic or type below.');
+        }
+      };
+
+      recognition.onend = () => {
+        setIsListening(false);
+        recognitionRef.current = null;
+        if (cancelledRef.current) return;
+        const output = (committed || interim).trim();
+        if (output) {
+          void sendQuery(output);
+        }
+      };
+
+      recognitionRef.current = recognition;
+      recognition.start();
+    } catch {
+      setIsListening(false);
+      setError('Microphone unavailable. Type your response below.');
+    }
+  }, [isListening, isLoading, isTranscribing, sendQuery, speechCode, startServerRecording, stopSpeaking]);
+
+  const handleClose = useCallback(() => {
+    cancelledRef.current = true;
+    try {
+      recognitionRef.current?.abort();
+    } catch {
+      // ignore
+    }
+    recognitionRef.current = null;
+    if (recorderRef.current && recorderRef.current.state === 'recording') {
+      try {
+        recorderRef.current.stop();
+      } catch {
+        stopMediaTracks();
+      }
+    }
+    abortRef.current?.abort();
+    stopSpeaking();
+    setIsListening(false);
+    setIsTranscribing(false);
+    setIsLoading(false);
+    setError('');
+    setOpen(false);
+  }, [stopMediaTracks, stopSpeaking]);
+
+  const handleTriggerClick = useCallback(() => {
+    if (!open) {
+      setOpen(true);
+      startListening();
+      return;
+    }
+    if (isListening) {
+      stopListening();
+    } else {
+      startListening();
+    }
+  }, [isListening, open, startListening, stopListening]);
+
+  const toggleAutoSpeak = useCallback(() => {
+    if (isSpeaking) stopSpeaking();
+    setAutoSpeak((v) => !v);
+  }, [isSpeaking, stopSpeaking]);
+
+  useEffect(() => {
+    return () => {
+      cancelledRef.current = true;
+      try {
+        recognitionRef.current?.abort();
+      } catch {
+        // ignore
+      }
+      stopMediaTracks();
+      abortRef.current?.abort();
+      if (typeof window !== 'undefined' && 'speechSynthesis' in window) {
+        window.speechSynthesis.cancel();
+      }
+    };
+  }, [stopMediaTracks]);
+
+  return (
+    <SidebarVoiceContext.Provider
+      value={{
+        open,
+        isListening,
+        isTranscribing,
+        isLoading,
+        isSpeaking,
+        autoSpeak,
+        inputValue,
+        turns,
+        bookedBadge,
+        error,
+        setInputValue,
+        toggleAutoSpeak,
+        handleTriggerClick,
+        stopListening,
+        handleClose,
+        sendQuery,
+        cleanDisplayReply,
+        stripMarkdown,
+      }}
+    >
+      {children}
+    </SidebarVoiceContext.Provider>
+  );
+};
+
+export function useSidebarVoice(): SidebarVoiceContextValue {
+  const ctx = useContext(SidebarVoiceContext);
+  if (!ctx) {
+    throw new Error('useSidebarVoice must be used inside SidebarVoiceProvider');
+  }
+  return ctx;
+}
+

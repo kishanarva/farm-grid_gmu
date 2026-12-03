@@ -2,20 +2,14 @@ import React, { useMemo, useState } from 'react';
 import { Link } from 'react-router-dom';
 import { DashboardLayout } from '../components/DashboardLayout';
 import { EQUIPMENT_LIST, PRIORITY_QUEUE } from '../data/mockData';
-import { addFarmerBooking, getLoggedInFarmer, setLoggedInFarmer } from '../utils/session';
-
-interface WeatherTelemetry {
-  cityLabel: string;
-  tempC: number;
-  condition: string;
-  rainProb: number;
-  windKmh: number;
-  status: 'OPTIMAL' | 'MODERATE' | 'HIGH RISK';
-  criticality: 'MANAGEABLE' | 'CRITICAL';
-  decision: string;
-  rainWindow: string;
-  weatherBonus: number;
-}
+import {
+  addFarmerBooking,
+  getLoggedInFarmer,
+  getSyncedWeather,
+  setLoggedInFarmer,
+  setSyncedWeather,
+  WeatherTelemetry,
+} from '../utils/session';
 
 const PRESET_WEATHER: Record<string, WeatherTelemetry> = {
   jaipur: {
@@ -23,6 +17,7 @@ const PRESET_WEATHER: Record<string, WeatherTelemetry> = {
     tempC: 24,
     condition: 'Clear',
     rainProb: 0,
+    humidity: 34,
     windKmh: 3.3,
     status: 'OPTIMAL',
     criticality: 'MANAGEABLE',
@@ -35,6 +30,7 @@ const PRESET_WEATHER: Record<string, WeatherTelemetry> = {
     tempC: 28,
     condition: 'Partly Cloudy',
     rainProb: 82,
+    humidity: 77,
     windKmh: 12.4,
     status: 'HIGH RISK',
     criticality: 'CRITICAL',
@@ -47,6 +43,7 @@ const PRESET_WEATHER: Record<string, WeatherTelemetry> = {
     tempC: 26,
     condition: 'Light Showers',
     rainProb: 64,
+    humidity: 71,
     windKmh: 14.0,
     status: 'MODERATE',
     criticality: 'MANAGEABLE',
@@ -59,6 +56,7 @@ const PRESET_WEATHER: Record<string, WeatherTelemetry> = {
     tempC: 29,
     condition: 'Sunny',
     rainProb: 12,
+    humidity: 42,
     windKmh: 8.2,
     status: 'OPTIMAL',
     criticality: 'MANAGEABLE',
@@ -71,6 +69,7 @@ const PRESET_WEATHER: Record<string, WeatherTelemetry> = {
     tempC: 31,
     condition: 'Clear',
     rainProb: 5,
+    humidity: 38,
     windKmh: 6.5,
     status: 'OPTIMAL',
     criticality: 'MANAGEABLE',
@@ -120,10 +119,12 @@ export const RequestResourcePage: React.FC = () => {
   const [resourceType, setResourceType] = useState('Tractor');
   const [farmerName, setFarmerName] = useState(() => getLoggedInFarmer());
   const [farmName, setFarmName] = useState('Ravi Agro Farms');
-  const [locationInput, setLocationInput] = useState('jaipur');
+  const [locationInput, setLocationInput] = useState(() =>
+    getSyncedWeather().cityLabel.split(',')[0].toLowerCase()
+  );
   const [standingCrop, setStandingCrop] = useState('Paddy');
   const [cropStage, setCropStage] = useState('Harvest Ready (Overripe)');
-  const [weather, setWeather] = useState<WeatherTelemetry>(PRESET_WEATHER.jaipur);
+  const [weather, setWeather] = useState<WeatherTelemetry>(() => getSyncedWeather());
   const [syncing, setSyncing] = useState(false);
 
   const [targetDate, setTargetDate] = useState('2026-12-03');
@@ -203,6 +204,7 @@ export const RequestResourcePage: React.FC = () => {
 
     if (PRESET_WEATHER[key]) {
       setWeather(PRESET_WEATHER[key]);
+      setSyncedWeather(PRESET_WEATHER[key]);
       setSyncing(false);
       return;
     }
@@ -218,21 +220,23 @@ export const RequestResourcePage: React.FC = () => {
       if (!place) throw new Error('City not found');
 
       const wxRes = await fetch(
-        `https://api.open-meteo.com/v1/forecast?latitude=${place.latitude}&longitude=${place.longitude}&current=temperature_2m,wind_speed_10m,precipitation_probability&hourly=precipitation_probability&forecast_days=2`
+        `https://api.open-meteo.com/v1/forecast?latitude=${place.latitude}&longitude=${place.longitude}&current=temperature_2m,relative_humidity_2m,wind_speed_10m,precipitation_probability&hourly=precipitation_probability&forecast_days=2`
       );
       const wxData = await wxRes.json();
       const tempC = Math.round(wxData?.current?.temperature_2m ?? 26);
+      const humidity = Math.round(wxData?.current?.relative_humidity_2m ?? 55);
       const windKmh = Number((wxData?.current?.wind_speed_10m ?? 5.0).toFixed(1));
       const hourlyProbs: number[] = wxData?.hourly?.precipitation_probability ?? [0];
       const maxRain = Math.max(...hourlyProbs.slice(0, 48), 0);
 
       const isHigh = maxRain >= 65;
       const isMod = maxRain >= 30 && maxRain < 65;
-      setWeather({
+      const nextWeather: WeatherTelemetry = {
         cityLabel: `${place.name}${place.admin1 ? ', ' + place.admin1 : ''}`.toUpperCase(),
         tempC,
         condition: isHigh ? 'Rain Expected' : isMod ? 'Partly Cloudy' : 'Clear',
         rainProb: maxRain,
+        humidity,
         windKmh,
         status: isHigh ? 'HIGH RISK' : isMod ? 'MODERATE' : 'OPTIMAL',
         criticality: isHigh ? 'CRITICAL' : 'MANAGEABLE',
@@ -243,20 +247,25 @@ export const RequestResourcePage: React.FC = () => {
           : 'Weather conditions analysed. Clear window for field operations.',
         rainWindow: maxRain >= 30 ? `Within 48h (${maxRain}% prob)` : 'N/A',
         weatherBonus: isHigh ? 25 : isMod ? 12 : 0,
-      });
+      };
+      setWeather(nextWeather);
+      setSyncedWeather(nextWeather);
     } catch {
-      setWeather({
+      const fallbackWeather: WeatherTelemetry = {
         cityLabel: locationInput.trim().toUpperCase(),
         tempC: 27,
         condition: 'Partly Cloudy',
         rainProb: 20,
+        humidity: 48,
         windKmh: 7.5,
         status: 'OPTIMAL',
         criticality: 'MANAGEABLE',
         decision: `Weather conditions analysed for ${locationInput.trim()}.`,
         rainWindow: 'N/A',
         weatherBonus: 0,
-      });
+      };
+      setWeather(fallbackWeather);
+      setSyncedWeather(fallbackWeather);
     } finally {
       setSyncing(false);
     }
@@ -266,6 +275,7 @@ export const RequestResourcePage: React.FC = () => {
     e.preventDefault();
     const cleanName = farmerName.trim() || 'Ramesh Gowda';
     setLoggedInFarmer(cleanName);
+    setSyncedWeather(weather);
     addFarmerBooking({
       id: `bk-${Date.now()}`,
       farmerName: cleanName,

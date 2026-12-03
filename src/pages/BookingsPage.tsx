@@ -105,3 +105,4 @@ export const BookingsPage: React.FC = () => {
     </DashboardLayout>
   );
 };
+

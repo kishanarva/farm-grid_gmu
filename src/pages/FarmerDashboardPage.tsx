@@ -5,6 +5,7 @@ import { EQUIPMENT_LIST, FARMER_AVATAR_IMAGE, PADDY_BANNER_IMAGE } from '../data
 import {
   getBookingsForFarmer,
   getLoggedInFarmer,
+  getSyncedWeather,
   setLoggedInFarmer,
 } from '../utils/session';
 
@@ -40,6 +41,7 @@ const FARMER_PROFILES = {
 
 export const FarmerDashboardPage: React.FC = () => {
   const [loggedInName, setLoggedInName] = useState<string>(() => getLoggedInFarmer());
+  const [weather] = useState(() => getSyncedWeather());
   const [modalOpen, setModalOpen] = useState(false);
   const [selectedFarmer, setSelectedFarmer] = useState<keyof typeof FARMER_PROFILES>('ramesh');
 
@@ -263,7 +265,12 @@ export const FarmerDashboardPage: React.FC = () => {
         </article>
 
         <article className="lg:col-span-4 rounded-xl bg-light-surface-container-lowest border border-light-outline-variant/60 p-6 flex flex-col justify-between gap-4">
-          <h2 className="font-title text-title-lg text-light-on-surface">Weather Overview</h2>
+          <div className="flex items-center justify-between gap-2">
+            <h2 className="font-title text-title-lg text-light-on-surface">Weather Overview</h2>
+            <span className="text-label-sm font-label text-light-primary truncate">
+              {weather.cityLabel}
+            </span>
+          </div>
           <div className="flex items-center justify-between gap-4">
             <div className="flex items-center gap-3">
               <span className="w-14 h-14 rounded-xl bg-accent-container text-on-accent-container flex items-center justify-center">
@@ -273,23 +280,31 @@ export const FarmerDashboardPage: React.FC = () => {
               </span>
               <div>
                 <div className="font-headline text-headline-lg text-light-on-surface tabular-nums">
-                  28°C
+                  {weather.tempC}°C
                 </div>
-                <div className="text-body-md text-light-on-surface-variant">Partly Cloudy</div>
+                <div className="text-body-md text-light-on-surface-variant">{weather.condition}</div>
               </div>
             </div>
             <div className="flex flex-col gap-1 text-right">
               <span className="font-label text-label-md text-light-on-surface tabular-nums">
-                77% Humidity
+                {weather.humidity}% Humidity
               </span>
               <span className="text-label-sm text-light-on-surface-variant tabular-nums">
-                12 km/h Wind
+                {weather.windKmh} km/h Wind
               </span>
             </div>
           </div>
-          <div className="rounded-lg bg-warning-container text-on-warning-container p-3.5 flex items-center gap-2.5">
-            <span className="material-symbols-outlined text-[20px] shrink-0">warning</span>
-            <span className="font-label text-label-md">Heavy rainfall expected in 2 days</span>
+          <div
+            className={`rounded-lg p-3.5 flex items-center gap-2.5 ${
+              weather.status === 'HIGH RISK'
+                ? 'bg-warning-container text-on-warning-container'
+                : 'bg-success-container text-on-success-container'
+            }`}
+          >
+            <span className="material-symbols-outlined text-[20px] shrink-0">
+              {weather.status === 'HIGH RISK' ? 'warning' : 'check_circle'}
+            </span>
+            <span className="font-label text-label-md">{weather.decision}</span>
           </div>
         </article>
 

@@ -70,6 +70,53 @@ export function getBookingsForFarmer(farmerName: string): FarmerBooking[] {
   }
 }
 
+export interface WeatherTelemetry {
+  cityLabel: string;
+  tempC: number;
+  condition: string;
+  rainProb: number;
+  humidity: number;
+  windKmh: number;
+  status: 'OPTIMAL' | 'MODERATE' | 'HIGH RISK';
+  criticality: 'MANAGEABLE' | 'CRITICAL';
+  decision: string;
+  rainWindow: string;
+  weatherBonus: number;
+}
+
+const WEATHER_KEY = 'farmgrid_synced_weather';
+
+export const DEFAULT_WEATHER: WeatherTelemetry = {
+  cityLabel: 'JAIPUR, RAJASTHAN',
+  tempC: 24,
+  condition: 'Clear',
+  rainProb: 0,
+  humidity: 34,
+  windKmh: 3.3,
+  status: 'OPTIMAL',
+  criticality: 'MANAGEABLE',
+  decision: 'Weather conditions analysed. Clear dry window ideal for field operations.',
+  rainWindow: 'N/A',
+  weatherBonus: 0,
+};
+
+export function getSyncedWeather(): WeatherTelemetry {
+  try {
+    const raw = localStorage.getItem(WEATHER_KEY);
+    return raw ? JSON.parse(raw) : DEFAULT_WEATHER;
+  } catch {
+    return DEFAULT_WEATHER;
+  }
+}
+
+export function setSyncedWeather(weather: WeatherTelemetry): void {
+  try {
+    localStorage.setItem(WEATHER_KEY, JSON.stringify(weather));
+  } catch {
+    // ignore storage errors
+  }
+}
+
 export function addFarmerBooking(booking: FarmerBooking): void {
   try {
     const raw = localStorage.getItem(BOOKINGS_KEY);

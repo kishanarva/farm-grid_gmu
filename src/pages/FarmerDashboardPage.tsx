@@ -11,6 +11,7 @@ import {
   getRoleProfile,
   getSharedEquipment,
   getSyncedWeather,
+  hydrateAuthenticatedUserProfile,
   RoleProfile,
 } from '../utils/session';
 
@@ -57,7 +58,10 @@ export const FarmerDashboardPage: React.FC = () => {
   const [selectedFarmer, setSelectedFarmer] = useState<keyof typeof FARMER_PROFILES>('ramesh');
 
   useEffect(() => {
+    void hydrateAuthenticatedUserProfile('farmer');
     const handleSync = () => {
+      setLoggedInName(getLoggedInFarmer());
+      setFarmerProfile(getRoleProfile('farmer'));
       setNearbyEquipment(getSharedEquipment().slice(0, 9));
       setRefreshTick((n) => n + 1);
     };

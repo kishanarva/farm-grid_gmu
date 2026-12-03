@@ -1,7 +1,7 @@
 import React, { useEffect, useState } from 'react';
 import { Link, useNavigate } from 'react-router-dom';
 import { HERO_TRACTOR_IMAGE } from '../data/mockData';
-import { setLoggedInFarmer } from '../utils/session';
+import { hydrateAuthenticatedUserProfile } from '../utils/session';
 import { useLanguage } from '../i18n/LanguageContext';
 import { LanguageSwitcher } from '../components/LanguageSwitcher';
 import { supabase } from '../lib/supabase';
@@ -53,24 +53,13 @@ export const AuthPortalPage: React.FC = () => {
     };
   }, []);
 
-  const redirectByProfile = async (userId: string, fallbackRole: UserRole) => {
-    const { data: profile } = await supabase
-      .from('user_profiles')
-      .select('role, full_name, account_status')
-      .eq('id', userId)
-      .maybeSingle();
-
-    if (profile?.account_status === 'suspended' || profile?.account_status === 'deactivated') {
-      await supabase.auth.signOut();
+  const redirectByProfile = async (_userId: string, fallbackRole: UserRole) => {
+    const hydrated = await hydrateAuthenticatedUserProfile(fallbackRole);
+    if (hydrated.blocked) {
       setErrorMsg('This account has been suspended. Please contact an Administrator.');
       return;
     }
-
-    const actualRole = (profile?.role as UserRole | undefined) || fallbackRole;
-    if (actualRole === 'farmer' && profile?.full_name) {
-      setLoggedInFarmer(profile.full_name);
-    }
-    navigate(roleDest[actualRole]);
+    navigate(roleDest[hydrated.role]);
   };
 
   const handleLogin = async (e: React.FormEvent) => {

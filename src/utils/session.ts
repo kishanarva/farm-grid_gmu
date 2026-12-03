@@ -440,8 +440,119 @@ export async function syncFromSupabase(): Promise<void> {
         }
       }
     }
+
+    // Ensure an actively signed-in Supabase user's profile overrides generic app_state defaults
+    await hydrateAuthenticatedUserProfile();
   } catch {
     // Graceful fallback to localStorage if offline or tables are not yet created
+  }
+}
+
+export interface HydratedAuthProfileResult {
+  signedIn: boolean;
+  blocked: boolean;
+  role: 'farmer' | 'owner' | 'admin';
+  fullName: string;
+}
+
+export async function hydrateAuthenticatedUserProfile(
+  fallbackRole: 'farmer' | 'owner' | 'admin' = 'farmer'
+): Promise<HydratedAuthProfileResult> {
+  try {
+    const {
+      data: { user },
+    } = await supabase.auth.getUser();
+    if (!user) {
+      return { signedIn: false, blocked: false, role: fallbackRole, fullName: getLoggedInFarmer() };
+    }
+
+    const { data: profile } = await supabase
+      .from('user_profiles')
+      .select('*')
+      .eq('id', user.id)
+      .maybeSingle();
+
+    if (profile?.account_status === 'suspended' || profile?.account_status === 'deactivated') {
+      await supabase.auth.signOut();
+      return { signedIn: false, blocked: true, role: fallbackRole, fullName: '' };
+    }
+
+    const meta = (user.user_metadata || {}) as Record<string, unknown>;
+    const rawRole = profile?.role || meta.role || fallbackRole;
+    const actualRole: 'farmer' | 'owner' | 'admin' =
+      rawRole === 'owner' ? 'owner' : rawRole === 'admin' ? 'admin' : 'farmer';
+
+    const fullName =
+      String(profile?.full_name || meta.full_name || user.email?.split('@')[0] || 'Farmer').trim();
+    const email = String(profile?.email || user.email || '').trim();
+    const phone = String(profile?.phone || meta.phone || '').trim();
+    const location = String(profile?.location || profile?.village || meta.location || '').trim();
+    const crop = String(profile?.primary_crop || meta.primary_crop || '').trim();
+    const acres = String(profile?.farm_size_acres || meta.farm_size_acres || '').trim();
+    const business = String(profile?.business_name || '').trim();
+
+    const extra =
+      actualRole === 'owner'
+        ? business || 'Verified Fleet Owner'
+        : actualRole === 'admin'
+        ? 'Regional Coordinator (Admin)'
+        : [crop, acres ? `${acres} Acres` : ''].filter(Boolean).join(' · ') || 'FarmGrid Farmer';
+
+    saveRoleProfile(actualRole, {
+      name: fullName,
+      age: typeof profile?.age === 'number' ? profile.age : 35,
+      phone,
+      email,
+      location: location || 'Mandya, Karnataka',
+      extra,
+      avatar: String(profile?.avatar_url || ''),
+    });
+
+    if (actualRole === 'farmer') {
+      localStorage.setItem(FARMER_KEY, fullName);
+    }
+
+    // Fetch live bookings for this authenticated user from Supabase and merge with local bookings
+    const { data: userBookings } = await supabase
+      .from('bookings')
+      .select('id, farmer_name, equipment_name, image, date_label, status')
+      .or(`farmer_id.eq.${user.id},farmer_name.ilike.${fullName}`)
+      .order('created_at', { ascending: false });
+
+    if (userBookings && userBookings.length > 0) {
+      const existing = getAllBookings();
+      const seenIds = new Set<string>();
+      const merged: FarmerBooking[] = [];
+      for (const row of userBookings) {
+        const mappedStatus: FarmerBooking['status'] =
+          row.status === 'Pending' || row.status === 'Pending Approval'
+            ? 'Pending'
+            : row.status === 'Completed'
+            ? 'Completed'
+            : 'Confirmed';
+        seenIds.add(row.id);
+        merged.push({
+          id: row.id,
+          farmerName: row.farmer_name || fullName,
+          equipmentName: row.equipment_name,
+          image: resolveFastImage(row.image, row.equipment_name),
+          dateLabel: row.date_label,
+          status: mappedStatus,
+        });
+      }
+      for (const item of existing) {
+        if (!seenIds.has(item.id)) merged.push(item);
+      }
+      localStorage.setItem(BOOKINGS_KEY, JSON.stringify(merged));
+    }
+
+    if (typeof window !== 'undefined') {
+      window.dispatchEvent(new CustomEvent('farmgrid:data-updated'));
+    }
+
+    return { signedIn: true, blocked: false, role: actualRole, fullName };
+  } catch {
+    return { signedIn: false, blocked: false, role: fallbackRole, fullName: getLoggedInFarmer() };
   }
 }
 

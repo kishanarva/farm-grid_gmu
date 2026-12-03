@@ -101,12 +101,20 @@ export const SidebarVoiceFloatingPanel: React.FC<{ dock?: 'sidebar' | 'bottom-ri
     : t('tapToSpeak');
 
   const latestAi = [...turns].reverse().find((m) => m.role === 'assistant');
+  const aiText = latestAi?.content || '';
   const isAskingEmail = Boolean(
-    latestAi?.content &&
-      /email|e-mail|ईमेल|ಇಮೇಲ್|மின்னஞ்சல்|ఇమెయిల్|ഇമെയിൽ|ई-मेल|ইমেইল/i.test(latestAi.content)
+    aiText &&
+      !/say or type your password|enter your password/i.test(aiText) &&
+      /what is your registered email|registered email address|enter your email|ईमेल|ಇಮೇಲ್|மின்னஞ்சல்|ఇమెయిల్|ഇമെയിൽ/i.test(
+        aiText
+      )
   );
   const isAskingPassword = Boolean(
-    latestAi?.content && /password|पासवर्ड|ಪಾಸ್‌ವರ್ಡ್|ಪಾಸ್ವರ್ಡ್/i.test(latestAi.content)
+    aiText &&
+      !/what is your registered email|registered email address/i.test(aiText) &&
+      /say or type your password|enter your password|your password to sign in|पासवर्ड|ಪಾಸ್‌ವರ್ಡ್|ಪಾಸ್ವರ್ಡ್/i.test(
+        aiText
+      )
   );
   const isPublicHome = location.pathname === '/';
   const dockClasses =

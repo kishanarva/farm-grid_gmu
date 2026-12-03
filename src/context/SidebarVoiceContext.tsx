@@ -9,6 +9,7 @@ import {
   getLoggedInFarmer,
   getSharedEquipment,
   getSyncedWeather,
+  hydrateAuthenticatedUserProfile,
   saveLatestRequestXAI,
   saveRequestDraft,
   setEquipmentStatus,
@@ -461,11 +462,17 @@ interface VoiceLoginPayload {
 }
 
 function isEmailPromptText(text = ''): boolean {
-  return /email|e-mail|ईमेल|ಇಮೇಲ್|மின்னஞ்சல்|ఇమెయిల్|ഇമെയിൽ|ई-मेल|ইমেইল/i.test(text);
+  if (/say or type your password|enter your password/i.test(text)) return false;
+  return /what is your registered email|registered email address|enter your email|ईमेल|ಇಮೇಲ್|மின்னஞ்சல்|ఇమెయిల్|ഇമെയിൽ/i.test(
+    text
+  );
 }
 
 function isPasswordPromptText(text = ''): boolean {
-  return /password|पासवर्ड|ಪಾಸ್‌ವರ್ಡ್|ಪಾಸ್ವರ್ಡ್/i.test(text);
+  if (/what is your registered email|registered email address/i.test(text)) return false;
+  return /say or type your password|enter your password|your password to sign in|पासवर्ड|ಪಾಸ್‌ವರ್ಡ್|ಪಾಸ್ವರ್ಡ್/i.test(
+    text
+  );
 }
 
 const VALID_EMAIL_REGEX = /^[^\s@]+@[^\s@]+\.[a-z]{2,}$/i;
@@ -539,28 +546,60 @@ function generateLocalVoiceReply(
   const combined = userMsgs.join(' \n ');
   const lower = latest.toLowerCase();
 
+  // Only inspect turns after the last completed/failed login attempt so old credentials are never retried
+  let loginSliceStart = 0;
+  for (let i = history.length - 1; i >= 0; i -= 1) {
+    const m = history[i];
+    if (
+      m.role === 'assistant' &&
+      (/login failed:|signing you in now|welcome back/i.test(m.content) ||
+        /\[\[VOICE_LOGIN:/.test(m.content))
+    ) {
+      loginSliceStart = i + 1;
+      break;
+    }
+  }
+  const activeSlice = history.slice(loginSliceStart);
+  const activeUserMsgs = activeSlice.filter((m) => m.role === 'user').map((m) => m.content.trim());
+  const activeCombined = activeUserMsgs.join(' \n ');
+
+  const switchedToBookingOrOther = /\b(book|tractor|harvester|equipment|available|cancel|stop|never mind)\b/i.test(
+    latest
+  );
+
   // 1. Voice Login flow
   const inLoginFlow =
-    /\b(login|log in|sign in|signin)\b/i.test(combined) ||
-    history.some(
-      (m) =>
-        m.role === 'assistant' &&
-        /signing in as a farmer|registered email address|your password to sign in/i.test(m.content)
-    );
+    !switchedToBookingOrOther &&
+    (/\b(login|log in|sign in|signin)\b/i.test(activeCombined) ||
+      activeSlice.some(
+        (m) =>
+          m.role === 'assistant' &&
+          /signing in as a farmer|registered email address|your password to sign in|invalid login credentials/i.test(
+            m.content
+          )
+      ));
 
   if (inLoginFlow) {
     let role: 'farmer' | 'owner' | 'admin' | '' = '';
-    for (const msg of userMsgs) {
+    for (const msg of activeUserMsgs) {
       if (/\bowner\b/i.test(msg)) role = 'owner';
       else if (/\badmin\b/i.test(msg)) role = 'admin';
       else if (/\bfarmer\b/i.test(msg)) role = 'farmer';
+    }
+    if (!role) {
+      // Carry forward previously stated role in this conversation if retrying
+      for (const msg of userMsgs) {
+        if (/\bowner\b/i.test(msg)) role = 'owner';
+        else if (/\badmin\b/i.test(msg)) role = 'admin';
+        else if (/\bfarmer\b/i.test(msg)) role = 'farmer';
+      }
     }
     if (!role) {
       return 'Welcome to FarmGrid! Are you signing in as a Farmer, Equipment Owner, or Admin?';
     }
 
     let email = '';
-    for (const msg of userMsgs) {
+    for (const msg of activeUserMsgs) {
       const candidate = normalizeSpokenEmail(msg);
       if (VALID_EMAIL_REGEX.test(candidate)) email = candidate;
     }
@@ -568,12 +607,12 @@ function generateLocalVoiceReply(
       return `Got it, signing in as ${role}. What is your registered email address? You can say it like name at gmail dot com or type it below.`;
     }
 
-    const emailTurnIdx = history.findIndex(
+    const emailTurnIdx = activeSlice.findIndex(
       (m) => m.role === 'assistant' && isEmailPromptText(m.content)
     );
     const pwdCandidate =
       emailTurnIdx >= 0
-        ? history
+        ? activeSlice
             .slice(emailTurnIdx + 1)
             .reverse()
             .find((m) => m.role === 'user' && !VALID_EMAIL_REGEX.test(normalizeSpokenEmail(m.content)))
@@ -1087,38 +1126,20 @@ export const SidebarVoiceProvider: React.FC<{ children: React.ReactNode }> = ({ 
             });
 
             if (authErr || !authData.user) {
-              const failMsg = `Login failed: ${authErr?.message || 'Invalid login credentials'}. Please say or type your email and password again.`;
+              const failMsg = `Login failed: ${authErr?.message || 'Invalid login credentials'}. Let's try again — what is your registered email address?`;
               setError(failMsg);
               setTurns([...nextHistory, { role: 'assistant', content: failMsg }]);
               speakText(failMsg);
               return;
             }
 
-            const { data: profile } = await supabase
-              .from('user_profiles')
-              .select('role, full_name, account_status')
-              .eq('id', authData.user.id)
-              .maybeSingle();
-
-            if (profile?.account_status === 'suspended' || profile?.account_status === 'deactivated') {
-              await supabase.auth.signOut();
+            const hydrated = await hydrateAuthenticatedUserProfile(fallbackRole);
+            if (hydrated.blocked) {
               const blockedMsg = 'This account has been suspended. Please contact an Administrator.';
               setError(blockedMsg);
               setTurns([...nextHistory, { role: 'assistant', content: blockedMsg }]);
               speakText(blockedMsg);
               return;
-            }
-
-            const actualRole: 'farmer' | 'owner' | 'admin' =
-              profile?.role === 'owner'
-                ? 'owner'
-                : profile?.role === 'admin'
-                ? 'admin'
-                : profile?.role === 'farmer'
-                ? 'farmer'
-                : fallbackRole;
-            if (actualRole === 'farmer' && profile?.full_name) {
-              setLoggedInFarmer(profile.full_name);
             }
 
             const roleDest = {
@@ -1129,10 +1150,10 @@ export const SidebarVoiceProvider: React.FC<{ children: React.ReactNode }> = ({ 
 
             const successMsg =
               visibleReply ||
-              `Welcome back${profile?.full_name ? `, ${profile.full_name}` : ''}! Opening your ${actualRole} dashboard now.`;
+              `Welcome back${hydrated.fullName ? `, ${hydrated.fullName}` : ''}! Opening your ${hydrated.role} dashboard now.`;
             setTurns([...nextHistory, { role: 'assistant', content: successMsg }]);
             speakText(successMsg);
-            navigate(roleDest[actualRole]);
+            navigate(roleDest[hydrated.role]);
             return;
           }
 

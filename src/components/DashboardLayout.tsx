@@ -10,17 +10,16 @@ interface DashboardLayoutProps {
 }
 
 const NAV_ITEMS = [
-  { to: '/farmer-dashboard', icon: 'home', label: 'Overview' },
+  { to: '/farmer-dashboard', icon: 'home', label: 'Dashboard' },
   { to: '/request-resource', icon: 'add_circle', label: 'Request Resource' },
-  { to: '/owner-dashboard', icon: 'handyman', label: 'Owner Fleet' },
-  { to: '/admin-dashboard', icon: 'admin_panel_settings', label: 'Admin Control' },
+  { to: '/weather-analysis', icon: 'partly_cloudy_day', label: 'Weather Analysis' },
+  { to: '/bookings', icon: 'event_note', label: 'Booking' },
+  { to: '/booking-status', icon: 'local_shipping', label: 'Booking Status' },
+  { to: '/payments', icon: 'payments', label: 'Payment' },
   { to: '/priority-queue', icon: 'format_list_numbered', label: 'Priority Queue' },
   { to: '/explainable-ai', icon: 'psychology', label: 'Explainable AI' },
-  { to: '/conflict-detection', icon: 'warning', label: 'Conflict Detection' },
-  { to: '/schedule-healing', icon: 'healing', label: 'Schedule Healing' },
-  { to: '/master-schedule', icon: 'view_timeline', label: 'Master Schedule' },
-  { to: '/ai-insights', icon: 'auto_awesome', label: 'AI Insights' },
   { to: '/equipment', icon: 'agriculture', label: 'Browse Equipment' },
+  { to: '/ai-insights', icon: 'auto_awesome', label: 'AI Insights' },
 ];
 
 export const DashboardLayout: React.FC<DashboardLayoutProps> = ({

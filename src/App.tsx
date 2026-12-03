@@ -14,6 +14,10 @@ import { ScheduleHealingPage } from './pages/ScheduleHealingPage';
 import { MasterSchedulePage } from './pages/MasterSchedulePage';
 import { AIInsightsPage } from './pages/AIInsightsPage';
 import { VoiceAssistantPage } from './pages/VoiceAssistantPage';
+import { WeatherAnalysisPage } from './pages/WeatherAnalysisPage';
+import { BookingsPage } from './pages/BookingsPage';
+import { BookingStatusPage } from './pages/BookingStatusPage';
+import { PaymentsPage } from './pages/PaymentsPage';
 
 export function App() {
   return (
@@ -34,6 +38,10 @@ export function App() {
         <Route path="/master-schedule" element={<MasterSchedulePage />} />
         <Route path="/ai-insights" element={<AIInsightsPage />} />
         <Route path="/voice-assistant" element={<VoiceAssistantPage />} />
+        <Route path="/weather-analysis" element={<WeatherAnalysisPage />} />
+        <Route path="/bookings" element={<BookingsPage />} />
+        <Route path="/booking-status" element={<BookingStatusPage />} />
+        <Route path="/payments" element={<PaymentsPage />} />
         <Route path="*" element={<Navigate to="/" replace />} />
       </Routes>
     </BrowserRouter>

@@ -18,7 +18,7 @@ const NAV_ITEMS = [
   { to: '/payments', icon: 'payments', label: 'Payment' },
   { to: '/priority-queue', icon: 'format_list_numbered', label: 'Priority Queue' },
   { to: '/explainable-ai', icon: 'psychology', label: 'Explainable AI' },
-  { to: '/equipment', icon: 'agriculture', label: 'Browse Equipment' },
+  { to: '/farmer-equipment', icon: 'agriculture', label: 'Browse Equipment' },
   { to: '/ai-insights', icon: 'auto_awesome', label: 'AI Insights' },
 ];
 

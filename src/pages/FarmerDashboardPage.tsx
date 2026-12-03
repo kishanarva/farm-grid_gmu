@@ -339,7 +339,7 @@ export const FarmerDashboardPage: React.FC = () => {
           <div className="flex items-center justify-between">
             <h2 className="font-title text-title-lg text-light-on-surface">Nearby Equipment</h2>
             <Link
-              to="/equipment"
+              to="/farmer-equipment"
               className="text-label-md font-label text-light-primary hover:underline"
             >
               View All →
@@ -349,7 +349,7 @@ export const FarmerDashboardPage: React.FC = () => {
             {EQUIPMENT_LIST.slice(0, 3).map((eq) => (
               <Link
                 key={eq.id}
-                to={`/equipment/${eq.id}`}
+                to={`/farmer-equipment/${eq.id}`}
                 className="rounded-xl border border-light-outline-variant/60 p-3.5 flex flex-col gap-2.5 hover:border-light-primary"
               >
                 <div className="w-full h-28 rounded-lg bg-light-surface-container-low overflow-hidden flex items-center justify-center">

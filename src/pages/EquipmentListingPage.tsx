@@ -1,6 +1,7 @@
 import React, { useMemo, useState } from 'react';
 import { Link } from 'react-router-dom';
 import { PublicNavbar } from '../components/PublicNavbar';
+import { DashboardLayout } from '../components/DashboardLayout';
 import { EQUIPMENT_LIST } from '../data/mockData';
 
 const CATEGORIES = [
@@ -15,7 +16,9 @@ const CATEGORIES = [
   { id: 'thresher', label: 'Threshers' },
 ];
 
-export const EquipmentListingPage: React.FC = () => {
+export const EquipmentListingPage: React.FC<{ inDashboard?: boolean }> = ({
+  inDashboard = false,
+}) => {
   const [selectedCat, setSelectedCat] = useState<string>('all');
   const [search, setSearch] = useState<string>('');
   const [maxDistance, setMaxDistance] = useState<string>('15');
@@ -39,11 +42,10 @@ export const EquipmentListingPage: React.FC = () => {
     });
   }, [selectedCat, search, maxDistance, priceFilter, availabilityFilter]);
 
-  return (
-    <div className="min-h-screen flex flex-col bg-light-surface text-light-on-surface">
-      <PublicNavbar />
+  const detailBase = inDashboard ? '/farmer-equipment' : '/equipment';
 
-      <main className="flex-1 max-w-[1280px] w-full mx-auto px-page-margin py-8 flex flex-col gap-gutter-xl">
+  const content = (
+    <div className={inDashboard ? 'flex flex-col gap-gutter-xl' : 'flex-1 max-w-[1280px] w-full mx-auto px-page-margin py-8 flex flex-col gap-gutter-xl'}>
         <div className="flex flex-col md:flex-row md:items-end justify-between gap-gutter-md">
           <div className="flex flex-col gap-1">
             <h1 className="font-headline text-headline-lg text-light-on-surface">
@@ -201,13 +203,13 @@ export const EquipmentListingPage: React.FC = () => {
                   </span>
                   <div className="flex items-center gap-2">
                     <Link
-                      to={`/equipment/${item.id}`}
+                      to={`${detailBase}/${item.id}`}
                       className="px-4 py-2 rounded-full border border-light-outline-variant text-light-on-surface font-label text-label-md hover:bg-light-surface-container-low"
                     >
                       View Details
                     </Link>
                     <Link
-                      to={`/equipment/${item.id}`}
+                      to={`${detailBase}/${item.id}`}
                       className="px-4 py-2 rounded-full bg-light-primary text-light-on-primary font-label text-label-md hover:bg-light-primary-container"
                     >
                       Book Now
@@ -218,7 +220,17 @@ export const EquipmentListingPage: React.FC = () => {
             ))}
           </section>
         )}
-      </main>
+    </div>
+  );
+
+  if (inDashboard) {
+    return <DashboardLayout title="Browse Equipment">{content}</DashboardLayout>;
+  }
+
+  return (
+    <div className="min-h-screen flex flex-col bg-light-surface text-light-on-surface">
+      <PublicNavbar />
+      <main className="flex-1">{content}</main>
     </div>
   );
 };

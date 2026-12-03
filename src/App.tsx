@@ -26,6 +26,8 @@ export function App() {
         <Route path="/" element={<LandingPage />} />
         <Route path="/equipment" element={<EquipmentListingPage />} />
         <Route path="/equipment/:id" element={<EquipmentDetailsPage />} />
+        <Route path="/farmer-equipment" element={<EquipmentListingPage inDashboard />} />
+        <Route path="/farmer-equipment/:id" element={<EquipmentDetailsPage inDashboard />} />
         <Route path="/auth" element={<AuthPortalPage />} />
         <Route path="/farmer-dashboard" element={<FarmerDashboardPage />} />
         <Route path="/request-resource" element={<RequestResourcePage />} />

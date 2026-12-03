@@ -1,9 +1,12 @@
 import React, { useState } from 'react';
 import { Link, useParams } from 'react-router-dom';
 import { PublicNavbar } from '../components/PublicNavbar';
+import { DashboardLayout } from '../components/DashboardLayout';
 import { EQUIPMENT_LIST } from '../data/mockData';
 
-export const EquipmentDetailsPage: React.FC = () => {
+export const EquipmentDetailsPage: React.FC<{ inDashboard?: boolean }> = ({
+  inDashboard = false,
+}) => {
   const { id } = useParams<{ id: string }>();
   const item = EQUIPMENT_LIST.find((e) => e.id === id) || EQUIPMENT_LIST[0];
 
@@ -14,18 +17,19 @@ export const EquipmentDetailsPage: React.FC = () => {
 
   const totalCost = hours * item.pricePerHour;
 
-  return (
-    <div className="min-h-screen flex flex-col bg-light-surface text-light-on-surface">
-      <PublicNavbar />
+  const backPath = inDashboard ? '/farmer-equipment' : '/equipment';
 
-      <main className="flex-1 max-w-[1280px] w-full mx-auto px-page-margin py-8 flex flex-col gap-6">
+  const content = (
+    <div className={inDashboard ? 'flex flex-col gap-6' : 'flex-1 max-w-[1280px] w-full mx-auto px-page-margin py-8 flex flex-col gap-6'}>
+      {!inDashboard && (
         <Link
-          to="/equipment"
+          to={backPath}
           className="inline-flex items-center gap-1.5 text-light-primary font-label text-label-md hover:underline w-fit"
         >
           <span className="material-symbols-outlined text-[18px]">arrow_back</span>
           <span>Back to Equipment Listing</span>
         </Link>
+      )}
 
         <div className="grid grid-cols-1 lg:grid-cols-12 gap-8 items-start">
           <div className="lg:col-span-7 flex flex-col gap-6">
@@ -151,7 +155,24 @@ export const EquipmentDetailsPage: React.FC = () => {
             )}
           </aside>
         </div>
-      </main>
+    </div>
+  );
+
+  if (inDashboard) {
+    return (
+      <DashboardLayout
+        title={item.name}
+        backTo={{ label: 'Back to Browse Equipment', to: '/farmer-equipment' }}
+      >
+        {content}
+      </DashboardLayout>
+    );
+  }
+
+  return (
+    <div className="min-h-screen flex flex-col bg-light-surface text-light-on-surface">
+      <PublicNavbar />
+      <main className="flex-1">{content}</main>
     </div>
   );
 };

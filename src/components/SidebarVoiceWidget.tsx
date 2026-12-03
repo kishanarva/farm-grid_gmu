@@ -1,5 +1,5 @@
-import React, { useEffect, useRef } from 'react';
-import { Link } from 'react-router-dom';
+import React, { useEffect, useRef, useState } from 'react';
+import { Link, useLocation } from 'react-router-dom';
 import { useLanguage } from '../i18n/LanguageContext';
 import { INDIAN_LANGUAGES, LangCode } from '../i18n/translations';
 import { useSidebarVoice } from '../context/SidebarVoiceContext';
@@ -50,8 +50,12 @@ export const SidebarVoiceTrigger: React.FC<{ onActivate?: () => void }> = ({ onA
   );
 };
 
-export const SidebarVoiceFloatingPanel: React.FC = () => {
+export const SidebarVoiceFloatingPanel: React.FC<{ dock?: 'sidebar' | 'bottom-right' }> = ({
+  dock = 'sidebar',
+}) => {
   const { lang, setLang, t } = useLanguage();
+  const location = useLocation();
+  const [showPassword, setShowPassword] = useState(false);
   const inputRef = useRef<HTMLInputElement | null>(null);
   const bottomRef = useRef<HTMLDivElement | null>(null);
   const {
@@ -96,11 +100,21 @@ export const SidebarVoiceFloatingPanel: React.FC = () => {
     ? 'Speaking...'
     : t('tapToSpeak');
 
+  const latestAi = [...turns].reverse().find((m) => m.role === 'assistant');
+  const isAskingPassword = Boolean(
+    latestAi?.content && /password|पासवर्ड|ಪಾಸ್‌ವರ್ಡ್|ಪಾಸ್ವರ್ಡ್/i.test(latestAi.content)
+  );
+  const isPublicHome = location.pathname === '/';
+  const dockClasses =
+    dock === 'bottom-right'
+      ? 'sm:right-5 sm:left-auto'
+      : 'sm:left-5 lg:left-[278px] sm:right-auto';
+
   return (
     <section
       data-no-translate="true"
       aria-label="FarmGrid AI Voice Assistant"
-      className="fixed z-50 bottom-3 inset-x-3 sm:inset-x-auto sm:bottom-5 sm:left-5 lg:left-[278px] sm:w-[400px] md:w-[430px] max-h-[82vh] rounded-3xl bg-[#FFFFFF]/95 backdrop-blur-xl border border-[#16834B]/25 shadow-2xl flex flex-col overflow-hidden"
+      className={`fixed z-50 bottom-3 inset-x-3 sm:inset-x-auto sm:bottom-5 ${dockClasses} sm:w-[400px] md:w-[430px] max-h-[82vh] rounded-3xl bg-[#FFFFFF]/95 backdrop-blur-xl border border-[#16834B]/25 shadow-2xl flex flex-col overflow-hidden`}
     >
       {/* Responsive Header */}
       <div className="flex items-center justify-between gap-2 px-4 py-3 bg-[#F7F9F4] border-b border-[#E5EAE5]">
@@ -193,13 +207,19 @@ export const SidebarVoiceFloatingPanel: React.FC = () => {
               {isListening ? 'Listening... speak now' : 'Ask FarmGrid AI anything'}
             </p>
             <p className="text-[11.5px] text-[#718078]">
-              Try saying &ldquo;Book me a tractor&rdquo; or &ldquo;What tractors are available?&rdquo;
+              {isPublicHome
+                ? 'Try saying "Login as farmer" or ask about FarmGrid features'
+                : 'Try saying "Book me a tractor" or "What tractors are available?"'}
             </p>
           </div>
         ) : (
           turns.map((turn, idx) => {
             const isUser = turn.role === 'user';
-            const cleaned = isUser ? turn.content : stripMarkdown(cleanDisplayReply(turn.content));
+            const cleaned = isUser
+              ? turn.masked
+                ? '••••••••'
+                : turn.content
+              : stripMarkdown(cleanDisplayReply(turn.content));
             return (
               <div
                 key={`${turn.role}-${idx}`}
@@ -276,12 +296,31 @@ export const SidebarVoiceFloatingPanel: React.FC = () => {
 
         <input
           ref={inputRef}
-          type="text"
+          type={isAskingPassword && !showPassword ? 'password' : 'text'}
           value={inputValue}
           onChange={(e) => setInputValue(e.target.value)}
-          placeholder={isListening ? 'Speak now...' : 'Speak or type here...'}
+          placeholder={
+            isListening
+              ? 'Speak now...'
+              : isAskingPassword
+              ? 'Enter or speak password...'
+              : 'Speak or type here...'
+          }
           className="min-w-0 flex-1 rounded-full border border-[#DCE4DC] bg-white px-3.5 py-2 text-[13px] text-[#17251C] placeholder:text-[#718078] focus:border-[#075C35] focus:outline-none"
         />
+
+        {isAskingPassword && (
+          <button
+            type="button"
+            onClick={() => setShowPassword((v) => !v)}
+            aria-label={showPassword ? 'Hide password' : 'Show password'}
+            className="w-9 h-9 rounded-full hover:bg-[#E9F5EA] text-[#526058] flex items-center justify-center shrink-0"
+          >
+            <span className="material-symbols-outlined text-[18px]">
+              {showPassword ? 'visibility_off' : 'visibility'}
+            </span>
+          </button>
+        )}
 
         <button
           type="submit"

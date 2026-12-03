@@ -1,7 +1,8 @@
 import React, { createContext, useCallback, useContext, useEffect, useRef, useState } from 'react';
-import { useNavigate } from 'react-router-dom';
+import { useLocation, useNavigate } from 'react-router-dom';
 import { PRIORITY_QUEUE } from '../data/mockData';
 import { useLanguage } from '../i18n/LanguageContext';
+import { supabase } from '../lib/supabase';
 import {
   addFarmerBooking,
   getBookingsForFarmer,
@@ -19,6 +20,7 @@ import {
 export interface VoiceTurn {
   role: 'user' | 'assistant';
   content: string;
+  masked?: boolean;
 }
 
 interface SpeechRecognitionAlt {
@@ -196,6 +198,8 @@ function cleanDisplayReply(raw: string): string {
   return raw
     .replace(/\[\[REQUEST_AND_BOOK:[\s\S]*?\]\]/g, '')
     .replace(/\[\[REQUEST_AND_BOOK:[\s\S]*$/g, '')
+    .replace(/\[\[VOICE_LOGIN:[\s\S]*?\]\]/g, '')
+    .replace(/\[\[VOICE_LOGIN:[\s\S]*$/g, '')
     .replace(/\[\[BOOK_EQUIPMENT:[^\]]*\]\]/g, '')
     .replace(/\[\[BOOK_EQUIPMENT:[^\]]*$/g, '')
     .trim();
@@ -450,9 +454,37 @@ function executeVoiceBooking(replyText: string): string | null {
   return null;
 }
 
+interface VoiceLoginPayload {
+  role?: 'farmer' | 'owner' | 'admin';
+  email?: string;
+  password?: string;
+}
+
+function normalizeSpokenEmail(raw: string): string {
+  const trimmed = raw.trim();
+  if (trimmed.includes('@') && !/\s/.test(trimmed)) return trimmed;
+  return trimmed
+    .replace(/\s+at\s+the\s+rate\s+(?:of\s+)?/gi, '@')
+    .replace(/\s+at\s+/gi, '@')
+    .replace(/\s+dot\s+/gi, '.')
+    .replace(/\s+/g, '')
+    .toLowerCase();
+}
+
+function extractVoiceLogin(replyText: string): VoiceLoginPayload | null {
+  const match = replyText.match(/\[\[VOICE_LOGIN:(\{[\s\S]*?\})\]\]/);
+  if (!match) return null;
+  try {
+    return JSON.parse(match[1]) as VoiceLoginPayload;
+  } catch {
+    return null;
+  }
+}
+
 export const SidebarVoiceProvider: React.FC<{ children: React.ReactNode }> = ({ children }) => {
   const { lang } = useLanguage();
   const navigate = useNavigate();
+  const location = useLocation();
 
   const [open, setOpen] = useState(false);
   const [isListening, setIsListening] = useState(false);
@@ -712,6 +744,7 @@ export const SidebarVoiceProvider: React.FC<{ children: React.ReactNode }> = ({ 
       stopSpeaking();
       primeSpeech();
 
+      const isPublicHome = location.pathname === '/';
       const farmerName = getLoggedInFarmer();
       const equipmentList = getSharedEquipment().map((e) => ({
         id: e.id,
@@ -729,7 +762,18 @@ export const SidebarVoiceProvider: React.FC<{ children: React.ReactNode }> = ({ 
       }));
       const weather = getSyncedWeather();
 
-      const nextHistory: VoiceTurn[] = [...turnsRef.current, { role: 'user', content: text }];
+      const lastAssistantText = [...turnsRef.current]
+        .reverse()
+        .find((m) => m.role === 'assistant')
+        ?.content?.toLowerCase();
+      const isPasswordAnswer = Boolean(
+        lastAssistantText && /password|पासवर्ड|ಪಾಸ್‌ವರ್ಡ್|ಪಾಸ್ವರ್ಡ್/.test(lastAssistantText)
+      );
+
+      const nextHistory: VoiceTurn[] = [
+        ...turnsRef.current,
+        { role: 'user', content: text, masked: isPasswordAnswer },
+      ];
       setTurns([...nextHistory, { role: 'assistant', content: '' }]);
       setIsLoading(true);
 
@@ -749,8 +793,9 @@ export const SidebarVoiceProvider: React.FC<{ children: React.ReactNode }> = ({ 
           body: JSON.stringify({
             conversationId: convIdRef.current,
             voiceMode: true,
-            messages: nextHistory,
+            messages: nextHistory.map((m) => ({ role: m.role, content: m.content })),
             farmContext: {
+              isPublicHome,
               farmerName,
               preferredLanguage: lang,
               equipmentList,
@@ -804,8 +849,72 @@ export const SidebarVoiceProvider: React.FC<{ children: React.ReactNode }> = ({ 
         }
 
         if (fullReply.trim()) {
+          const loginPayload = extractVoiceLogin(fullReply);
           const bookedLabel = executeVoiceBooking(fullReply);
           const visibleReply = cleanDisplayReply(fullReply);
+
+          if (loginPayload && loginPayload.email && loginPayload.password) {
+            const cleanEmail = normalizeSpokenEmail(loginPayload.email);
+            const fallbackRole =
+              loginPayload.role === 'owner' || loginPayload.role === 'admin'
+                ? loginPayload.role
+                : 'farmer';
+
+            const { data: authData, error: authErr } = await supabase.auth.signInWithPassword({
+              email: cleanEmail,
+              password: loginPayload.password,
+            });
+
+            if (authErr || !authData.user) {
+              const failMsg = `Login failed: ${authErr?.message || 'Invalid login credentials'}. Please say or type your email and password again.`;
+              setError(failMsg);
+              setTurns([...nextHistory, { role: 'assistant', content: failMsg }]);
+              speakText(failMsg);
+              return;
+            }
+
+            const { data: profile } = await supabase
+              .from('user_profiles')
+              .select('role, full_name, account_status')
+              .eq('id', authData.user.id)
+              .maybeSingle();
+
+            if (profile?.account_status === 'suspended' || profile?.account_status === 'deactivated') {
+              await supabase.auth.signOut();
+              const blockedMsg = 'This account has been suspended. Please contact an Administrator.';
+              setError(blockedMsg);
+              setTurns([...nextHistory, { role: 'assistant', content: blockedMsg }]);
+              speakText(blockedMsg);
+              return;
+            }
+
+            const actualRole: 'farmer' | 'owner' | 'admin' =
+              profile?.role === 'owner'
+                ? 'owner'
+                : profile?.role === 'admin'
+                ? 'admin'
+                : profile?.role === 'farmer'
+                ? 'farmer'
+                : fallbackRole;
+            if (actualRole === 'farmer' && profile?.full_name) {
+              setLoggedInFarmer(profile.full_name);
+            }
+
+            const roleDest = {
+              farmer: '/farmer-dashboard',
+              owner: '/owner-dashboard',
+              admin: '/admin-dashboard',
+            } as const;
+
+            const successMsg =
+              visibleReply ||
+              `Welcome back${profile?.full_name ? `, ${profile.full_name}` : ''}! Opening your ${actualRole} dashboard now.`;
+            setTurns([...nextHistory, { role: 'assistant', content: successMsg }]);
+            speakText(successMsg);
+            navigate(roleDest[actualRole]);
+            return;
+          }
+
           setTurns([...nextHistory, { role: 'assistant', content: visibleReply }]);
           speakText(visibleReply);
 
@@ -823,7 +932,7 @@ export const SidebarVoiceProvider: React.FC<{ children: React.ReactNode }> = ({ 
         setIsLoading(false);
       }
     },
-    [isLoading, lang, navigate, primeSpeech, speakText, stopSpeaking]
+    [isLoading, lang, location.pathname, navigate, primeSpeech, speakText, stopSpeaking]
   );
 
   const stopMediaTracks = useCallback(() => {

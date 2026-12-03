@@ -29,7 +29,10 @@ function formatFarmContextSection(farmContext) {
     '=== LIVE FARMGRID DATA & REQUEST-RESOURCE BOOKING ===',
     `Today Date: ${new Date().toISOString().slice(0, 10)}`,
   ];
-  if (farmContext.farmerName) {
+  if (farmContext.isPublicHome) {
+    lines.push('Current Page: Public Home Page (user may not be signed in yet).');
+  }
+  if (farmContext.farmerName && !farmContext.isPublicHome) {
     lines.push(`Active Farmer: ${farmContext.farmerName}`);
   }
   if (farmContext.weather && typeof farmContext.weather === 'object') {
@@ -76,7 +79,16 @@ function formatFarmContextSection(farmContext) {
    - CRITICAL RULE: NEVER ask two questions in the same reply! Ask ONLY ONE short, warm question per turn (under 25 words) so the voice assistant can read it aloud clearly.
    - On the very first tractor request turn, briefly mention the best Available tractor (e.g., Swaraj 744 FE Tractor at ₹800/hr — never pick a Maintenance/Booked unit) and ask ONLY Question 2 (Farm Name).
    - Never re-ask a field the farmer already provided.
-4. ONCE all Request Resource fields above are collected:
+4. VOICE LOGIN WORKFLOW (especially on the Public Home Page):
+   - If the user asks to log in or sign in (e.g., "login", "log me in", "sign in as farmer", "login as owner", "login as admin"):
+   - Ask for their login inputs STRICTLY ONE BY ONE (one short question under 25 words per turn), skipping any field already given:
+     1) Role: "Are you signing in as a Farmer, Equipment Owner, or Admin?"
+     2) Email: "What is your registered email address?"
+     3) Password: "Please say or type your password to sign in."
+   - Once Role, Email, and Password are all provided, output this exact JSON tag on the very last line (keep keys in English; NEVER repeat or read the password aloud in your spoken text):
+     [[VOICE_LOGIN:{"role":"<farmer|owner|admin>","email":"<email>","password":"<password>"}]]
+   - Confirm concisely in 1 short sentence that you are signing them in now.
+5. ONCE all Request Resource fields above are collected:
    - Choose the best matching machine with Status "Available" (exact named machine if Available, else nearest Available machine in that category).
    - ONCE all Request Resource fields above are collected:
      - Choose the best matching machine with Status "Available" (exact named machine if Available, else nearest Available machine in that category).

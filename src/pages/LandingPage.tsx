@@ -1,6 +1,8 @@
 import React, { useEffect, useState } from 'react';
 import { Link, useLocation } from 'react-router-dom';
 import { PublicNavbar } from '../components/PublicNavbar';
+import { SidebarVoiceFloatingPanel } from '../components/SidebarVoiceWidget';
+import { useSidebarVoice } from '../context/SidebarVoiceContext';
 import { useLanguage } from '../i18n/LanguageContext';
 
 type FeatureTabId =
@@ -200,6 +202,7 @@ const VALID_HASH_IDS = new Set<string>(FEATURE_SECTIONS.map((s) => s.id));
 export const LandingPage: React.FC = () => {
   const [showDemoModal, setShowDemoModal] = useState(false);
   const { t } = useLanguage();
+  const { open: voiceOpen, isListening, handleTriggerClick } = useSidebarVoice();
   const location = useLocation();
 
   useEffect(() => {
@@ -422,6 +425,31 @@ export const LandingPage: React.FC = () => {
           </div>
         </div>
       )}
+      {!voiceOpen && (
+        <button
+          type="button"
+          onClick={handleTriggerClick}
+          className="fixed bottom-5 right-5 z-40 inline-flex items-center gap-2.5 pl-2.5 pr-4 py-2 rounded-full bg-[#FFFFFF]/95 backdrop-blur-md border border-[#16834B]/30 shadow-xl hover:border-[#075C35] hover:-translate-y-0.5 transition-all"
+        >
+          <span
+            className={`w-9 h-9 rounded-full text-white flex items-center justify-center shrink-0 ${
+              isListening ? 'bg-[#D93025] animate-pulse' : 'bg-[#075C35]'
+            }`}
+          >
+            <span className="material-symbols-outlined text-[18px]">mic</span>
+          </span>
+          <span className="text-left">
+            <span className="block font-label text-[12.5px] font-bold text-[#075C35] leading-tight">
+              {t('voiceTitle')}
+            </span>
+            <span className="block text-[10.5px] text-[#526058] leading-tight">
+              Voice Login &amp; Help
+            </span>
+          </span>
+        </button>
+      )}
+
+      <SidebarVoiceFloatingPanel dock="bottom-right" />
     </div>
   );
 };

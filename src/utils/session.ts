@@ -514,7 +514,11 @@ export async function hydrateAuthenticatedUserProfile(
     }
 
     const meta = (user.user_metadata || {}) as Record<string, unknown>;
-    const rawRole = profile?.role || meta.role || fallbackRole;
+    const rawRole = String(
+      profile?.role || meta.role || (enforceRoleMatch ? 'farmer' : fallbackRole)
+    )
+      .trim()
+      .toLowerCase();
     const actualRole: 'farmer' | 'owner' | 'admin' =
       rawRole === 'owner' ? 'owner' : rawRole === 'admin' ? 'admin' : 'farmer';
 

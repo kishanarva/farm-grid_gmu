@@ -287,6 +287,13 @@ export const OwnerDashboardPage: React.FC = () => {
       const { data } = await supabase.auth.getUser();
       if (!mounted) return;
       if (data.user) {
+        const metaRole = String(data.user.user_metadata?.role || '').trim().toLowerCase();
+        if (metaRole && metaRole !== 'owner') {
+          navigate(metaRole === 'admin' ? '/admin-dashboard' : '/farmer-dashboard', {
+            replace: true,
+          });
+          return;
+        }
         setOwnerId(data.user.id);
         await fetchOwnerData(data.user.id);
       } else {

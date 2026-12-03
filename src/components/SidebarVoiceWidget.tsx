@@ -1,6 +1,7 @@
 import React, { useEffect, useRef } from 'react';
 import { Link } from 'react-router-dom';
 import { useLanguage } from '../i18n/LanguageContext';
+import { INDIAN_LANGUAGES, LangCode } from '../i18n/translations';
 import { useSidebarVoice } from '../context/SidebarVoiceContext';
 
 export const SidebarVoiceTrigger: React.FC<{ onActivate?: () => void }> = ({ onActivate }) => {
@@ -50,7 +51,7 @@ export const SidebarVoiceTrigger: React.FC<{ onActivate?: () => void }> = ({ onA
 };
 
 export const SidebarVoiceFloatingPanel: React.FC = () => {
-  const { t } = useLanguage();
+  const { lang, setLang, t } = useLanguage();
   const inputRef = useRef<HTMLInputElement | null>(null);
   const bottomRef = useRef<HTMLDivElement | null>(null);
   const {
@@ -143,7 +144,22 @@ export const SidebarVoiceFloatingPanel: React.FC = () => {
           </div>
         </div>
 
-        <div className="flex items-center gap-1 shrink-0">
+        <div className="flex items-center gap-1.5 shrink-0">
+          <select
+            aria-label="Select voice language"
+            value={lang}
+            onChange={(e) => {
+              if (isListening) stopListening();
+              setLang(e.target.value as LangCode);
+            }}
+            className="h-8 max-w-[98px] rounded-full border border-[#DCE4DC] bg-white px-2 text-[11px] font-semibold text-[#075C35] focus:border-[#075C35] focus:outline-none cursor-pointer"
+          >
+            {INDIAN_LANGUAGES.map((l) => (
+              <option key={l.code} value={l.code}>
+                {l.native}
+              </option>
+            ))}
+          </select>
           <button
             type="button"
             onClick={toggleAutoSpeak}

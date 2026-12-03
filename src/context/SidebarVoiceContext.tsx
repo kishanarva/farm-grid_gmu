@@ -169,6 +169,20 @@ const PRESET_WEATHER: Record<string, WeatherTelemetry> = {
   },
 };
 
+function detectSpeechLangFromText(text: string, fallbackCode: string, uiLang: string): string {
+  if (/[\u0C80-\u0CFF]/.test(text)) return 'kn-IN';
+  if (/[\u0B80-\u0BFF]/.test(text)) return 'ta-IN';
+  if (/[\u0C00-\u0C7F]/.test(text)) return 'te-IN';
+  if (/[\u0D00-\u0D7F]/.test(text)) return 'ml-IN';
+  if (/[\u0B00-\u0B7F]/.test(text)) return 'or-IN';
+  if (/[\u0980-\u09FF]/.test(text)) return uiLang === 'as' ? 'as-IN' : 'bn-IN';
+  if (/[\u0A80-\u0AFF]/.test(text)) return 'gu-IN';
+  if (/[\u0A00-\u0A7F]/.test(text)) return 'pa-IN';
+  if (/[\u0600-\u06FF]/.test(text)) return 'ur-IN';
+  if (/[\u0900-\u097F]/.test(text)) return uiLang === 'mr' ? 'mr-IN' : 'hi-IN';
+  return fallbackCode;
+}
+
 function getSpeechCtor(): (new () => SpeechRecognitionLike) | null {
   if (typeof window === 'undefined') return null;
   const win = window as unknown as {
@@ -546,14 +560,14 @@ export const SidebarVoiceProvider: React.FC<{ children: React.ReactNode }> = ({ 
   }, []);
 
   const speakViaServer = useCallback(
-    async (clean: string, sessionId: number) => {
+    async (clean: string, sessionId: number, ttsLang = speechCode) => {
       try {
         const res = await fetch(`${API_BASE}/api/voice/speak`, {
           method: 'POST',
           headers: { 'Content-Type': 'application/json' },
           body: JSON.stringify({
             text: clean.slice(0, 2900),
-            language: speechCode,
+            language: ttsLang,
           }),
         });
         if (!res.ok || speakSessionRef.current !== sessionId) return;
@@ -588,10 +602,11 @@ export const SidebarVoiceProvider: React.FC<{ children: React.ReactNode }> = ({ 
 
       stopSpeaking();
       const sessionId = speakSessionRef.current;
+      const targetTtsLang = detectSpeechLangFromText(clean, speechCode, lang);
 
       const hasNative = 'speechSynthesis' in window;
       if (!hasNative) {
-        void speakViaServer(clean, sessionId);
+        void speakViaServer(clean, sessionId, targetTtsLang);
         return;
       }
 
@@ -599,15 +614,15 @@ export const SidebarVoiceProvider: React.FC<{ children: React.ReactNode }> = ({ 
         if (speakSessionRef.current !== sessionId) return;
 
         const voices = window.speechSynthesis.getVoices();
-        const langPrefix = speechCode.split('-')[0].toLowerCase();
+        const langPrefix = targetTtsLang.split('-')[0].toLowerCase();
         const exactVoice =
-          voices.find((v) => v.lang.toLowerCase() === speechCode.toLowerCase()) ||
+          voices.find((v) => v.lang.toLowerCase() === targetTtsLang.toLowerCase()) ||
           voices.find((v) => v.lang.toLowerCase().startsWith(langPrefix)) ||
           voices.find((v) => v.default) ||
           voices[0];
 
         // Split long replies into <= 165-char chunks so Chrome never hangs mid-utterance
-        const sentences = clean.match(/[^.!?\n]+[.!?\n]*/g) || [clean];
+        const sentences = clean.match(/[^.!?\n।॥]+[.!?\n।॥]*/g) || [clean];
         const chunks: string[] = [];
         let current = '';
         for (const s of sentences) {
@@ -630,7 +645,7 @@ export const SidebarVoiceProvider: React.FC<{ children: React.ReactNode }> = ({ 
             !window.speechSynthesis.speaking &&
             !window.speechSynthesis.pending
           ) {
-            void speakViaServer(clean, sessionId);
+            void speakViaServer(clean, sessionId, targetTtsLang);
           }
         }, 3000);
 
@@ -642,7 +657,7 @@ export const SidebarVoiceProvider: React.FC<{ children: React.ReactNode }> = ({ 
             return;
           }
           const utterance = new SpeechSynthesisUtterance(chunks[idx]);
-          utterance.lang = exactVoice?.lang || speechCode;
+          utterance.lang = exactVoice?.lang || targetTtsLang;
           if (exactVoice) utterance.voice = exactVoice;
           utterance.rate = 1;
           utterance.volume = 1;
@@ -664,7 +679,7 @@ export const SidebarVoiceProvider: React.FC<{ children: React.ReactNode }> = ({ 
             if (speakSessionRef.current !== sessionId) return;
             if (ev.error === 'interrupted' || ev.error === 'canceled') return;
             if (!started) {
-              void speakViaServer(clean, sessionId);
+              void speakViaServer(clean, sessionId, targetTtsLang);
             } else {
               setIsSpeaking(false);
             }
@@ -683,7 +698,7 @@ export const SidebarVoiceProvider: React.FC<{ children: React.ReactNode }> = ({ 
       // Chrome silently drops utterances queued synchronously after cancel()
       speakTimerRef.current = window.setTimeout(startBrowserSpeech, 80);
     },
-    [autoSpeak, speakViaServer, speechCode, stopSpeaking]
+    [autoSpeak, lang, speakViaServer, speechCode, stopSpeaking]
   );
 
   const sendQuery = useCallback(
@@ -737,6 +752,7 @@ export const SidebarVoiceProvider: React.FC<{ children: React.ReactNode }> = ({ 
             messages: nextHistory,
             farmContext: {
               farmerName,
+              preferredLanguage: lang,
               equipmentList,
               myBookings,
               weather,
@@ -807,7 +823,7 @@ export const SidebarVoiceProvider: React.FC<{ children: React.ReactNode }> = ({ 
         setIsLoading(false);
       }
     },
-    [isLoading, navigate, primeSpeech, speakText, stopSpeaking]
+    [isLoading, lang, navigate, primeSpeech, speakText, stopSpeaking]
   );
 
   const stopMediaTracks = useCallback(() => {

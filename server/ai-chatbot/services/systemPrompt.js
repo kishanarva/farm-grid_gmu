@@ -78,39 +78,76 @@ function formatFarmContextSection(farmContext) {
    - Never re-ask a field the farmer already provided.
 4. ONCE all Request Resource fields above are collected:
    - Choose the best matching machine with Status "Available" (exact named machine if Available, else nearest Available machine in that category).
-   - Append this exact structured JSON tag on the very last line of your response:
-     [[REQUEST_AND_BOOK:{"equipmentId":"<exact_id>","resourceType":"<Tractor|Harvester|etc>","farmerName":"<farmer_name>","farmName":"<farm_name>","location":"<city_or_village>","standingCrop":"<crop>","cropStage":"<stage>","targetDate":"YYYY-MM-DD","startTime":"HH:MM","durationHours":4,"cropReadiness":"Optimal (19% moisture)"}]]
-   - Confirm warmly in 1–2 short spoken sentences with the booked machine name, hourly rate, date/time, and duration, and tell them you are opening Bookings to show their booking. Never read or mention the [[REQUEST_AND_BOOK:...]] tag aloud.`);
+   - ONCE all Request Resource fields above are collected:
+     - Choose the best matching machine with Status "Available" (exact named machine if Available, else nearest Available machine in that category).
+     - Append this exact structured JSON tag on the very last line of your response (keep JSON keys in English, targetDate as YYYY-MM-DD, startTime as HH:MM 24h):
+       [[REQUEST_AND_BOOK:{"equipmentId":"<exact_id>","resourceType":"<Tractor|Harvester|etc>","farmerName":"<farmer_name>","farmName":"<farm_name>","location":"<city_or_village>","standingCrop":"<crop>","cropStage":"<stage>","targetDate":"YYYY-MM-DD","startTime":"HH:MM","durationHours":4,"cropReadiness":"Optimal (19% moisture)"}]]
+     - Confirm warmly in 1–2 short spoken sentences in the user's language with the booked machine name, hourly rate, date/time, and duration, and tell them you are opening Bookings to show their booking. Never read or mention the [[REQUEST_AND_BOOK:...]] tag aloud.`);
 
   return lines.join('\n');
 }
 
-export function detectLanguageDirective(latestUserText = '') {
+const LANGUAGE_CODE_TO_NAME = {
+  en: 'English',
+  hi: 'Hindi (हिन्दी)',
+  kn: 'Kannada (ಕನ್ನಡ)',
+  te: 'Telugu (తెలుగు)',
+  ta: 'Tamil (தமிழ்)',
+  ml: 'Malayalam (മലയാളം)',
+  mr: 'Marathi (मराठी)',
+  gu: 'Gujarati (ગુજરાતી)',
+  bn: 'Bengali (বাংলা)',
+  pa: 'Punjabi (ਪੰਜਾਬੀ)',
+  or: 'Odia (ଓଡ଼ିଆ)',
+  as: 'Assamese (অসমীয়া)',
+  ur: 'Urdu (اردو)',
+};
+
+export function detectLanguageDirective(latestUserText = '', preferredLanguage = '') {
+  const prefName = LANGUAGE_CODE_TO_NAME[preferredLanguage] || '';
+
   if (/[\u0C80-\u0CFF]/.test(latestUserText)) {
-    return 'RESPONSE LANGUAGE RULE: The user wrote in Kannada. Reply in Kannada.';
+    return 'RESPONSE LANGUAGE RULE: The user wrote in Kannada. Reply strictly in Kannada (ಕನ್ನಡ script).';
   }
   if (/[\u0B80-\u0BFF]/.test(latestUserText)) {
-    return 'RESPONSE LANGUAGE RULE: The user wrote in Tamil. Reply in Tamil.';
+    return 'RESPONSE LANGUAGE RULE: The user wrote in Tamil. Reply strictly in Tamil (தமிழ் script).';
   }
   if (/[\u0C00-\u0C7F]/.test(latestUserText)) {
-    return 'RESPONSE LANGUAGE RULE: The user wrote in Telugu. Reply in Telugu.';
+    return 'RESPONSE LANGUAGE RULE: The user wrote in Telugu. Reply strictly in Telugu (తెలుగు script).';
   }
   if (/[\u0D00-\u0D7F]/.test(latestUserText)) {
-    return 'RESPONSE LANGUAGE RULE: The user wrote in Malayalam. Reply in Malayalam.';
+    return 'RESPONSE LANGUAGE RULE: The user wrote in Malayalam. Reply strictly in Malayalam (മലയാളം script).';
+  }
+  if (/[\u0B00-\u0B7F]/.test(latestUserText)) {
+    return 'RESPONSE LANGUAGE RULE: The user wrote in Odia. Reply strictly in Odia (ଓଡ଼ିଆ script).';
   }
   if (/[\u0980-\u09FF]/.test(latestUserText)) {
-    return 'RESPONSE LANGUAGE RULE: The user wrote in Bengali. Reply in Bengali.';
+    if (preferredLanguage === 'as' || /[ৰৱ]/.test(latestUserText)) {
+      return 'RESPONSE LANGUAGE RULE: The user wrote in Assamese. Reply strictly in Assamese (অসমীয়া script).';
+    }
+    return 'RESPONSE LANGUAGE RULE: The user wrote in Bengali. Reply strictly in Bengali (বাংলা script).';
   }
   if (/[\u0A80-\u0AFF]/.test(latestUserText)) {
-    return 'RESPONSE LANGUAGE RULE: The user wrote in Gujarati. Reply in Gujarati.';
+    return 'RESPONSE LANGUAGE RULE: The user wrote in Gujarati. Reply strictly in Gujarati (ગુજરાતી script).';
   }
   if (/[\u0A00-\u0A7F]/.test(latestUserText)) {
-    return 'RESPONSE LANGUAGE RULE: The user wrote in Punjabi (Gurmukhi). Reply in Punjabi.';
+    return 'RESPONSE LANGUAGE RULE: The user wrote in Punjabi (Gurmukhi). Reply strictly in Punjabi (ਪੰਜਾਬੀ script).';
+  }
+  if (/[\u0600-\u06FF]/.test(latestUserText)) {
+    return 'RESPONSE LANGUAGE RULE: The user wrote in Urdu. Reply strictly in Urdu (اردو script).';
   }
   if (/[\u0900-\u097F]/.test(latestUserText)) {
+    if (preferredLanguage === 'mr') {
+      return 'RESPONSE LANGUAGE RULE: Reply strictly in Marathi (मराठी Devanagari script).';
+    }
     return 'RESPONSE LANGUAGE RULE: The user wrote in Devanagari script (Hindi or Marathi). Reply strictly in the exact same language (Hindi if Hindi, Marathi if Marathi).';
   }
-  return 'RESPONSE LANGUAGE RULE: The user wrote in Latin script. If the user wrote in English, reply ONLY in English. Only reply in an Indian language if the user explicitly wrote in Romanized text for that language or asked for it.';
+
+  if (preferredLanguage && preferredLanguage !== 'en' && prefName) {
+    return `RESPONSE LANGUAGE RULE: The farmer selected ${prefName} as their preferred language. Reply naturally in ${prefName} using its native script (unless they explicitly asked to switch to another language). Keep any [[REQUEST_AND_BOOK:{...}]] JSON tag keys in English.`;
+  }
+
+  return 'RESPONSE LANGUAGE RULE: The user wrote in Latin script. If the user wrote in English, reply ONLY in English. If the user wrote in Romanized Hindi/Kannada/Tamil/Telugu/etc. (e.g., "Mujhe tractor chahiye"), reply naturally in that matching Indian language using native script.';
 }
 
 export function buildSystemPrompt(
@@ -125,8 +162,9 @@ export function buildSystemPrompt(
   if (voiceMode) {
     parts.push(VOICE_MODE_INSTRUCTION);
   }
-  if (latestUserText) {
-    parts.push(detectLanguageDirective(latestUserText));
+  const preferredLanguage = farmContext?.preferredLanguage || '';
+  if (latestUserText || preferredLanguage) {
+    parts.push(detectLanguageDirective(latestUserText, preferredLanguage));
   }
   return parts.join('\n\n');
 }

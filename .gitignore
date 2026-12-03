@@ -3,5 +3,6 @@ dist
 dist-ssr
 *.local
 .env
+*.zip
 .DS_Store
 

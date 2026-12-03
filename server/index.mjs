@@ -10,22 +10,29 @@ import aiRouter, { voiceRouter } from './routes/ai.mjs';
 import bookingsRouter, { healingRouter } from './routes/bookings.mjs';
 import paymentsRouter from './routes/payments.mjs';
 import adminRouter from './routes/admin.mjs';
+import { createAIProvider } from './ai-chatbot/services/ai/index.js';
+import { createChatRouter } from './ai-chatbot/routes/chat.routes.js';
+import { createVoiceRouter } from './ai-chatbot/routes/voice.routes.js';
+import { chatRateLimiter, voiceRateLimiter } from './ai-chatbot/middleware/rateLimit.js';
 
 const __dirname = path.dirname(fileURLToPath(import.meta.url));
 const PORT = Number(process.env.PORT || 4000);
 
+const aiProvider = createAIProvider(process.env);
 const app = express();
 app.use(cors());
-app.use(express.json({ limit: '4mb' }));
+app.use(express.json({ limit: '16mb' }));
 
 app.get('/api/health', async (_req, res) => {
   try {
     const { error } = await supabasePublic.from('equipment').select('id').limit(1);
+    const aiInfo = aiProvider.getInfo();
     res.json({
       status: 'ok',
       service: 'farmgrid-backend',
       supabaseUrl: SUPABASE_URL,
       supabaseConnected: !error,
+      ...aiInfo,
       timestamp: new Date().toISOString(),
     });
   } catch (err) {
@@ -38,6 +45,8 @@ app.get('/api/health', async (_req, res) => {
 
 app.use('/api/weather', weatherRouter);
 app.use('/api/ai', aiRouter);
+app.use('/api/chat', createChatRouter({ provider: aiProvider, rateLimiter: chatRateLimiter }));
+app.use('/api/voice', createVoiceRouter({ provider: aiProvider, rateLimiter: voiceRateLimiter }));
 app.use('/api/voice', voiceRouter);
 app.use('/api/bookings', bookingsRouter);
 app.use('/api/healing', healingRouter);
@@ -56,11 +65,14 @@ if (process.env.NODE_ENV === 'production' && fs.existsSync(distDir)) {
 app.use((err, _req, res, _next) => {
   const statusCode = err?.status || err?.statusCode || 500;
   res.status(statusCode).json({
-    error: statusCode === 400 ? 'Invalid JSON request body' : 'Internal server error',
-    details: err instanceof Error ? err.message : 'Unexpected failure',
+    error: err?.code || (statusCode === 400 ? 'Invalid JSON request body' : 'Internal server error'),
+    message: err instanceof Error ? err.message : 'Unexpected failure',
   });
 });
 
 app.listen(PORT, () => {
-  console.log(`FarmGrid backend running on http://localhost:${PORT} (Supabase: ${SUPABASE_URL})`);
+  const aiInfo = aiProvider.getInfo();
+  console.log(
+    `FarmGrid backend running on http://localhost:${PORT} (Supabase: ${SUPABASE_URL} | AI: ${aiInfo.model}, configured=${aiInfo.aiConfigured})`
+  );
 });

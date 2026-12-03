@@ -66,3 +66,4 @@ router.get('/reports/:type', requireAuth, requireRole('admin'), async (req, res)
 });
 
 export default router;
+

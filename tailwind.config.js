@@ -50,6 +50,13 @@ export default {
         'light-inverse-surface': '#17251C',
         'light-inverse-on-surface': '#F7F9F4',
         'light-inverse-primary': '#2FB344',
+        'fg': {
+          forest: '#173F32',
+          deep: '#245B43',
+          sage: '#A9C5A0',
+          ivory: '#F8F7F0',
+          ink: '#26352D',
+        },
       },
       borderRadius: {
         'sm': '8px',

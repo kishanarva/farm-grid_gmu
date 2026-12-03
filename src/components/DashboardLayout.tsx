@@ -2,6 +2,7 @@ import React, { useEffect, useState } from 'react';
 import { Link, useLocation } from 'react-router-dom';
 import { useLanguage } from '../i18n/LanguageContext';
 import { LanguageSwitcher } from './LanguageSwitcher';
+import { SidebarVoiceWidget } from './SidebarVoiceWidget';
 
 interface DashboardLayoutProps {
   title: string;
@@ -86,21 +87,7 @@ export const DashboardLayout: React.FC<DashboardLayoutProps> = ({
         </div>
       </div>
 
-      <Link
-        to="/voice-assistant"
-        onClick={() => setMobileMenuOpen(false)}
-        className="mt-6 rounded-2xl bg-[#E9F5EA]/90 border border-[#16834B]/20 p-3.5 flex items-center gap-3 hover:bg-[#D7ECD9] transition-colors"
-      >
-        <span className="w-9 h-9 rounded-xl bg-[#075C35] text-white flex items-center justify-center shrink-0">
-          <span className="material-symbols-outlined text-[18px]">mic</span>
-        </span>
-        <div className="min-w-0">
-          <div className="font-label text-[0.82rem] font-semibold text-[#075C35]">
-            {t('voiceTitle')}
-          </div>
-          <div className="text-[0.72rem] text-[#718078]">{t('tapToSpeak')}</div>
-        </div>
-      </Link>
+      <SidebarVoiceWidget />
     </div>
   );
 

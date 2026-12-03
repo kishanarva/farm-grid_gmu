@@ -2,14 +2,14 @@ import React, { useState } from 'react';
 import { Link, useParams } from 'react-router-dom';
 import { PublicNavbar } from '../components/PublicNavbar';
 import { DashboardLayout } from '../components/DashboardLayout';
-import { EQUIPMENT_LIST } from '../data/mockData';
-import { addFarmerBooking, getLoggedInFarmer } from '../utils/session';
+import { addFarmerBooking, getLoggedInFarmer, getSharedEquipment } from '../utils/session';
 
 export const EquipmentDetailsPage: React.FC<{ inDashboard?: boolean }> = ({
   inDashboard = false,
 }) => {
   const { id } = useParams<{ id: string }>();
-  const item = EQUIPMENT_LIST.find((e) => e.id === id) || EQUIPMENT_LIST[0];
+  const allEquipment = getSharedEquipment();
+  const item = allEquipment.find((e) => e.id === id) || allEquipment[0];
 
   const [hours, setHours] = useState(4);
   const [date, setDate] = useState('2026-06-18');

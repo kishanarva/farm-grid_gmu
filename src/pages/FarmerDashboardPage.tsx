@@ -1,11 +1,12 @@
 import React, { useState } from 'react';
 import { Link } from 'react-router-dom';
 import { DashboardLayout } from '../components/DashboardLayout';
-import { EQUIPMENT_LIST, FARMER_AVATAR_IMAGE, PADDY_BANNER_IMAGE } from '../data/mockData';
+import { FARMER_AVATAR_IMAGE, PADDY_BANNER_IMAGE } from '../data/mockData';
 import {
   getBookingsForFarmer,
   getLatestRequestXAI,
   getLoggedInFarmer,
+  getSharedEquipment,
   getSyncedWeather,
   setLoggedInFarmer,
 } from '../utils/session';
@@ -44,6 +45,7 @@ export const FarmerDashboardPage: React.FC = () => {
   const [loggedInName, setLoggedInName] = useState<string>(() => getLoggedInFarmer());
   const [weather] = useState(() => getSyncedWeather());
   const [latestRequest] = useState(() => getLatestRequestXAI());
+  const [nearbyEquipment] = useState(() => getSharedEquipment().slice(0, 3));
   const [modalOpen, setModalOpen] = useState(false);
   const [selectedFarmer, setSelectedFarmer] = useState<keyof typeof FARMER_PROFILES>('ramesh');
 
@@ -332,7 +334,7 @@ export const FarmerDashboardPage: React.FC = () => {
             </Link>
           </div>
           <div className="grid grid-cols-1 sm:grid-cols-3 gap-4">
-            {EQUIPMENT_LIST.slice(0, 3).map((eq) => (
+            {nearbyEquipment.map((eq) => (
               <Link
                 key={eq.id}
                 to={`/farmer-equipment/${eq.id}`}

@@ -1,4 +1,4 @@
-import { PriorityQueueItem } from '../data/mockData';
+import { EQUIPMENT_LIST, EquipmentItem, PriorityQueueItem } from '../data/mockData';
 
 export interface FarmerBooking {
   id: string;
@@ -163,6 +163,59 @@ export function getSyncedWeather(): WeatherTelemetry {
 export function setSyncedWeather(weather: WeatherTelemetry): void {
   try {
     localStorage.setItem(WEATHER_KEY, JSON.stringify(weather));
+  } catch {
+    // ignore storage errors
+  }
+}
+
+export function getAllBookings(): FarmerBooking[] {
+  try {
+    const raw = localStorage.getItem(BOOKINGS_KEY);
+    return raw ? JSON.parse(raw) : DEFAULT_BOOKINGS;
+  } catch {
+    return DEFAULT_BOOKINGS;
+  }
+}
+
+const CUSTOM_EQUIPMENT_KEY = 'farmgrid_custom_equipment';
+const EQUIPMENT_STATUS_KEY = 'farmgrid_equipment_statuses';
+
+export function getSharedEquipment(): EquipmentItem[] {
+  try {
+    const customRaw = localStorage.getItem(CUSTOM_EQUIPMENT_KEY);
+    const custom: EquipmentItem[] = customRaw ? JSON.parse(customRaw) : [];
+    const statusRaw = localStorage.getItem(EQUIPMENT_STATUS_KEY);
+    const statusMap: Record<string, EquipmentItem['status']> = statusRaw
+      ? JSON.parse(statusRaw)
+      : {};
+
+    return [...custom, ...EQUIPMENT_LIST].map((eq) => ({
+      ...eq,
+      status: statusMap[eq.id] ?? eq.status,
+    }));
+  } catch {
+    return EQUIPMENT_LIST;
+  }
+}
+
+export function addRegisteredEquipment(item: EquipmentItem): void {
+  try {
+    const customRaw = localStorage.getItem(CUSTOM_EQUIPMENT_KEY);
+    const custom: EquipmentItem[] = customRaw ? JSON.parse(customRaw) : [];
+    localStorage.setItem(CUSTOM_EQUIPMENT_KEY, JSON.stringify([item, ...custom]));
+  } catch {
+    // ignore storage errors
+  }
+}
+
+export function setEquipmentStatus(id: string, status: EquipmentItem['status']): void {
+  try {
+    const statusRaw = localStorage.getItem(EQUIPMENT_STATUS_KEY);
+    const statusMap: Record<string, EquipmentItem['status']> = statusRaw
+      ? JSON.parse(statusRaw)
+      : {};
+    statusMap[id] = status;
+    localStorage.setItem(EQUIPMENT_STATUS_KEY, JSON.stringify(statusMap));
   } catch {
     // ignore storage errors
   }

@@ -2,7 +2,7 @@ import React, { useMemo, useState } from 'react';
 import { Link } from 'react-router-dom';
 import { PublicNavbar } from '../components/PublicNavbar';
 import { DashboardLayout } from '../components/DashboardLayout';
-import { EQUIPMENT_LIST } from '../data/mockData';
+import { getSharedEquipment } from '../utils/session';
 
 const CATEGORIES = [
   { id: 'all', label: 'All Equipment (11)' },
@@ -25,8 +25,10 @@ export const EquipmentListingPage: React.FC<{ inDashboard?: boolean }> = ({
   const [priceFilter, setPriceFilter] = useState<string>('any');
   const [availabilityFilter, setAvailabilityFilter] = useState<string>('all');
 
+  const [equipmentList] = useState(() => getSharedEquipment());
+
   const filtered = useMemo(() => {
-    return EQUIPMENT_LIST.filter((item) => {
+    return equipmentList.filter((item) => {
       if (selectedCat !== 'all' && item.category !== selectedCat) return false;
       if (search.trim()) {
         const q = search.toLowerCase();
@@ -40,7 +42,7 @@ export const EquipmentListingPage: React.FC<{ inDashboard?: boolean }> = ({
       if (availabilityFilter === 'available' && item.status !== 'Available') return false;
       return true;
     });
-  }, [selectedCat, search, maxDistance, priceFilter, availabilityFilter]);
+  }, [equipmentList, selectedCat, search, maxDistance, priceFilter, availabilityFilter]);
 
   const detailBase = inDashboard ? '/farmer-equipment' : '/equipment';
 

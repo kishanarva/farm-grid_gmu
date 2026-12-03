@@ -1,8 +1,9 @@
 import React, { useState } from 'react';
 import { Link } from 'react-router-dom';
-import { EQUIPMENT_LIST } from '../data/mockData';
+import { EQUIPMENT_LIST, EquipmentItem } from '../data/mockData';
+import { addRegisteredEquipment, getSharedEquipment, setEquipmentStatus } from '../utils/session';
 
-type OwnerTab = 'fleet' | 'register' | 'revenue' | 'bookings' | 'reviews' | 'status';
+type OwnerTab = 'fleet' | 'register' | 'revenue' | 'reviews' | 'status';
 
 interface OwnerVehicle {
   id: string;
@@ -20,80 +21,43 @@ interface OwnerVehicle {
   serviceRadiusKm: number;
   description: string;
   image: string;
-  status: 'Available' | 'On Field' | 'Maintenance';
+  status: 'Available' | 'Maintenance';
   revenue: number;
   hoursWorked: number;
-}
-
-interface OwnerBooking {
-  id: string;
-  farmer: string;
-  vehicle: string;
-  location: string;
-  dateSlot: string;
-  amount: number;
-  status: 'Confirmed' | 'Pending' | 'Completed';
 }
 
 const OWNER_TABS: { id: OwnerTab; icon: string; label: string }[] = [
   { id: 'fleet', icon: 'dashboard', label: 'Fleet Dashboard' },
   { id: 'register', icon: 'add_circle', label: 'Register Machinery' },
   { id: 'revenue', icon: 'payments', label: 'Total Revenue' },
-  { id: 'bookings', icon: 'event_note', label: 'Booking' },
   { id: 'reviews', icon: 'star', label: 'Review and Feedback' },
   { id: 'status', icon: 'local_shipping', label: 'Status of Vehicle' },
 ];
 
-const INITIAL_VEHICLES: OwnerVehicle[] = EQUIPMENT_LIST.slice(0, 5).map((eq, idx) => ({
-  id: eq.id,
-  name: eq.name,
-  category: eq.categoryLabel,
-  horsepower: eq.horsepower,
-  fuelType: eq.fuelOrDrive,
-  registrationNo: `KA-11-AG-${1040 + idx}`,
-  modelYear: String(2022 + (idx % 3)),
-  ratePerHour: eq.pricePerHour,
-  dailyRate: eq.pricePerHour * 7,
-  deposit: 2000,
-  operatorIncluded: true,
-  serviceLocation: eq.ownerVillage,
-  serviceRadiusKm: 25,
-  description: eq.description,
-  image: eq.image,
-  status: eq.status === 'Booked Today' ? 'On Field' : 'Available',
-  revenue: [18700, 12800, 32500, 6600, 14720][idx] ?? 8500,
-  hoursWorked: [22, 16, 13, 12, 16][idx] ?? 10,
-}));
-
-const INITIAL_OWNER_BOOKINGS: OwnerBooking[] = [
-  {
-    id: 'OB-101',
-    farmer: 'Ramesh Gowda',
-    vehicle: 'Combine Harvester X9',
-    location: 'Mandya North',
-    dateSlot: 'Dec 03, 2026 · 10:00 AM',
-    amount: 10000,
-    status: 'Confirmed',
-  },
-  {
-    id: 'OB-102',
-    farmer: 'Lakshmi Devi',
-    vehicle: 'Mahindra 575 DI Tractor',
-    location: 'Srirangapatna',
-    dateSlot: 'Dec 04, 2026 · 08:00 AM',
-    amount: 3400,
-    status: 'Pending',
-  },
-  {
-    id: 'OB-103',
-    farmer: 'Suresh Kulkarni',
-    vehicle: 'Swaraj 744 FE Tractor',
-    location: 'Maddur',
-    dateSlot: 'Dec 01, 2026 · 02:00 PM',
-    amount: 3200,
-    status: 'Completed',
-  },
-];
+function loadOwnerVehicles(): OwnerVehicle[] {
+  return getSharedEquipment()
+    .slice(0, 8)
+    .map((eq, idx) => ({
+      id: eq.id,
+      name: eq.name,
+      category: eq.categoryLabel,
+      horsepower: eq.horsepower,
+      fuelType: eq.fuelOrDrive,
+      registrationNo: `KA-11-AG-${1040 + idx}`,
+      modelYear: String(2022 + (idx % 3)),
+      ratePerHour: eq.pricePerHour,
+      dailyRate: eq.pricePerHour * 7,
+      deposit: 2000,
+      operatorIncluded: true,
+      serviceLocation: eq.ownerVillage,
+      serviceRadiusKm: 25,
+      description: eq.description,
+      image: eq.image,
+      status: eq.status === 'Maintenance' ? 'Maintenance' : 'Available',
+      revenue: [18700, 12800, 32500, 6600, 14720][idx] ?? 0,
+      hoursWorked: [22, 16, 13, 12, 16][idx] ?? 0,
+    }));
+}
 
 const OWNER_REVIEWS = [
   {
@@ -134,8 +98,7 @@ export const OwnerDashboardPage: React.FC = () => {
     phone: '+91 98450 77889',
   });
 
-  const [vehicles, setVehicles] = useState<OwnerVehicle[]>(INITIAL_VEHICLES);
-  const [bookings, setBookings] = useState<OwnerBooking[]>(INITIAL_OWNER_BOOKINGS);
+  const [vehicles, setVehicles] = useState<OwnerVehicle[]>(() => loadOwnerVehicles());
 
   // Register Machinery form state
   const [newName, setNewName] = useState('');
@@ -170,45 +133,86 @@ export const OwnerDashboardPage: React.FC = () => {
   const totalRevenue = vehicles.reduce((acc, v) => acc + v.revenue, 0);
   const totalHours = vehicles.reduce((acc, v) => acc + v.hoursWorked, 0);
 
-  const cycleVehicleStatus = (id: string) => {
-    const order: OwnerVehicle['status'][] = ['Available', 'On Field', 'Maintenance'];
+  const toggleMaintenanceStatus = (id: string) => {
     setVehicles((prev) =>
-      prev.map((v) =>
-        v.id === id ? { ...v, status: order[(order.indexOf(v.status) + 1) % order.length] } : v
-      )
+      prev.map((v) => {
+        if (v.id !== id) return v;
+        const nextStatus: OwnerVehicle['status'] =
+          v.status === 'Maintenance' ? 'Available' : 'Maintenance';
+        setEquipmentStatus(id, nextStatus);
+        return { ...v, status: nextStatus };
+      })
     );
   };
 
   const handleRegisterMachinery = (e: React.FormEvent) => {
     e.preventDefault();
     if (!newName.trim()) return;
-    const item: OwnerVehicle = {
-      id: `veh-${Date.now()}`,
+    const newId = `veh-${Date.now()}`;
+    const catSlug = newCategory.toLowerCase().replace(/\s+/g, '-') as EquipmentItem['category'];
+    const validCategories: EquipmentItem['category'][] = [
+      'tractor',
+      'harvester',
+      'rotavator',
+      'power-tiller',
+      'seed-drill',
+      'cultivator',
+      'sprayer',
+      'thresher',
+    ];
+    const safeCategory = validCategories.includes(catSlug) ? catSlug : 'tractor';
+
+    const sharedItem: EquipmentItem = {
+      id: newId,
       name: newName.trim(),
-      category: newCategory,
+      category: safeCategory,
+      categoryLabel: newCategory,
+      specs: `${newHp.trim() || '50 HP'} · ${newFuel} · ${newLocation.trim() || 'Mandya'}`,
       horsepower: newHp.trim() || '50 HP',
+      fuelOrDrive: newFuel,
+      distanceKm: 4.0,
+      pricePerHour: Number(newRate) || 850,
+      rating: 5.0,
+      reviews: 1,
+      owner: ownerProfile.name,
+      ownerVillage: newLocation.trim() || 'Mandya',
+      status: 'Available',
+      image: newImage,
+      description: newDescription.trim(),
+      features: [
+        newOperator === 'Yes' ? 'Operator Included' : 'Self-Drive',
+        `Model ${newModelYear}`,
+        `Reg: ${newRegNo}`,
+      ],
+    };
+
+    addRegisteredEquipment(sharedItem);
+
+    const item: OwnerVehicle = {
+      id: newId,
+      name: sharedItem.name,
+      category: newCategory,
+      horsepower: sharedItem.horsepower,
       fuelType: newFuel,
       registrationNo: newRegNo.trim() || 'KA-11-AG-0001',
       modelYear: newModelYear.trim() || '2024',
-      ratePerHour: Number(newRate) || 850,
+      ratePerHour: sharedItem.pricePerHour,
       dailyRate: Number(newDailyRate) || 6000,
       deposit: Number(newDeposit) || 2000,
       operatorIncluded: newOperator === 'Yes',
-      serviceLocation: newLocation.trim() || 'Mandya',
+      serviceLocation: sharedItem.ownerVillage,
       serviceRadiusKm: Number(newRadius) || 25,
-      description: newDescription.trim(),
+      description: sharedItem.description,
       image: newImage,
       status: 'Available',
       revenue: 0,
       hoursWorked: 0,
     };
     setVehicles((prev) => [item, ...prev]);
-    setRegisteredMsg(`${item.name} (${item.registrationNo}) registered for ${item.serviceLocation}!`);
+    setRegisteredMsg(
+      `${item.name} (${item.registrationNo}) registered and now live in Browse Equipment!`
+    );
     setNewName('');
-  };
-
-  const updateBookingStatus = (id: string, status: OwnerBooking['status']) => {
-    setBookings((prev) => prev.map((b) => (b.id === id ? { ...b, status } : b)));
   };
 
   const navContent = (
@@ -404,8 +408,6 @@ export const OwnerDashboardPage: React.FC = () => {
                             className={`px-3 py-1 rounded-full text-[12px] font-semibold ${
                               v.status === 'Available'
                                 ? 'bg-[#E9F5EA] text-[#075C35]'
-                                : v.status === 'On Field'
-                                ? 'bg-[#FFFBEB] text-[#B45309]'
                                 : 'bg-[#FEF2F2] text-[#B91C1C]'
                             }`}
                           >
@@ -735,76 +737,6 @@ export const OwnerDashboardPage: React.FC = () => {
             </>
           )}
 
-          {/* Booking Tab */}
-          {activeTab === 'bookings' && (
-            <section className="glass-card overflow-x-auto">
-              <div className="p-5 border-b border-[#E5EAE5]">
-                <h2 className="font-title text-[17px] font-bold text-[#17251C]">
-                  Bookings for Your Vehicles
-                </h2>
-              </div>
-              <table className="w-full text-left border-collapse">
-                <thead>
-                  <tr className="border-b border-[#E5EAE5] bg-[#F7F9F4] text-[12px] font-semibold text-[#718078]">
-                    <th className="py-3.5 px-4">ID</th>
-                    <th className="py-3.5 px-4">Farmer</th>
-                    <th className="py-3.5 px-4">Vehicle</th>
-                    <th className="py-3.5 px-4">Location</th>
-                    <th className="py-3.5 px-4">Date &amp; Slot</th>
-                    <th className="py-3.5 px-4">Amount</th>
-                    <th className="py-3.5 px-4">Status</th>
-                    <th className="py-3.5 px-4">Action</th>
-                  </tr>
-                </thead>
-                <tbody className="divide-y divide-[#E5EAE5] text-[14px]">
-                  {bookings.map((b) => (
-                    <tr key={b.id}>
-                      <td className="py-3.5 px-4 font-mono text-[12px]">{b.id}</td>
-                      <td className="py-3.5 px-4 font-semibold">{b.farmer}</td>
-                      <td className="py-3.5 px-4">{b.vehicle}</td>
-                      <td className="py-3.5 px-4">{b.location}</td>
-                      <td className="py-3.5 px-4 tabular-nums">{b.dateSlot}</td>
-                      <td className="py-3.5 px-4 tabular-nums font-semibold">
-                        ₹{b.amount.toLocaleString('en-IN')}
-                      </td>
-                      <td className="py-3.5 px-4">
-                        <span
-                          className={`px-3 py-1 rounded-full text-[12px] font-semibold ${
-                            b.status === 'Pending'
-                              ? 'bg-[#FFFBEB] text-[#B45309]'
-                              : 'bg-[#E9F5EA] text-[#075C35]'
-                          }`}
-                        >
-                          {b.status}
-                        </span>
-                      </td>
-                      <td className="py-3.5 px-4">
-                        {b.status === 'Pending' && (
-                          <button
-                            type="button"
-                            onClick={() => updateBookingStatus(b.id, 'Confirmed')}
-                            className="px-3.5 py-1.5 rounded-full bg-[#075C35] text-white text-[12px] font-semibold"
-                          >
-                            Accept
-                          </button>
-                        )}
-                        {b.status === 'Confirmed' && (
-                          <button
-                            type="button"
-                            onClick={() => updateBookingStatus(b.id, 'Completed')}
-                            className="px-3.5 py-1.5 rounded-full border border-[#E5EAE5] text-[12px] font-semibold hover:border-[#075C35]"
-                          >
-                            Mark Completed
-                          </button>
-                        )}
-                      </td>
-                    </tr>
-                  ))}
-                </tbody>
-              </table>
-            </section>
-          )}
-
           {/* Review and Feedback Tab */}
           {activeTab === 'reviews' && (
             <section className="flex flex-col gap-4">
@@ -827,7 +759,7 @@ export const OwnerDashboardPage: React.FC = () => {
             </section>
           )}
 
-          {/* Status of Vehicle Tab */}
+          {/* Status of Vehicle Tab (Maintenance Toggle Only) */}
           {activeTab === 'status' && (
             <section className="grid grid-cols-1 md:grid-cols-2 gap-4">
               {vehicles.map((v) => (
@@ -844,8 +776,6 @@ export const OwnerDashboardPage: React.FC = () => {
                       className={`mt-2 inline-block px-3 py-1 rounded-full text-[12px] font-semibold ${
                         v.status === 'Available'
                           ? 'bg-[#E9F5EA] text-[#075C35]'
-                          : v.status === 'On Field'
-                          ? 'bg-[#FFFBEB] text-[#B45309]'
                           : 'bg-[#FEF2F2] text-[#B91C1C]'
                       }`}
                     >
@@ -854,10 +784,14 @@ export const OwnerDashboardPage: React.FC = () => {
                   </div>
                   <button
                     type="button"
-                    onClick={() => cycleVehicleStatus(v.id)}
-                    className="px-4 py-2 rounded-full border border-[#E5EAE5] bg-white font-label text-[12px] font-semibold hover:border-[#16834B] hover:text-[#075C35] transition-colors shrink-0"
+                    onClick={() => toggleMaintenanceStatus(v.id)}
+                    className={`px-4 py-2 rounded-full font-label text-[12px] font-semibold transition-colors shrink-0 ${
+                      v.status === 'Maintenance'
+                        ? 'bg-[#E9F5EA] text-[#075C35] hover:bg-[#D7ECD9]'
+                        : 'bg-[#FEF2F2] text-[#B91C1C] border border-[#FECACA] hover:opacity-90'
+                    }`}
                   >
-                    Switch Status
+                    {v.status === 'Maintenance' ? 'Mark Available' : 'Set Maintenance'}
                   </button>
                 </article>
               ))}

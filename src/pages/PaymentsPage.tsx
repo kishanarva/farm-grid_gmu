@@ -1,6 +1,11 @@
-import React, { useState } from 'react';
+import React, { useEffect, useState } from 'react';
 import { DashboardLayout } from '../components/DashboardLayout';
-import { getBookingsForFarmer, getLoggedInFarmer } from '../utils/session';
+import {
+  getBookingsForFarmer,
+  getLoggedInFarmer,
+  getPaidInvoiceIds,
+  markInvoicePaid,
+} from '../utils/session';
 
 interface PaymentItem {
   id: string;
@@ -17,21 +22,42 @@ const INITIAL_PAYMENTS: PaymentItem[] = [
   { id: 'INV-2035', equipment: 'Shaktiman 6ft Rotavator', date: 'Jun 10, 2026', hours: 3, amount: 1650, status: 'Paid' },
 ];
 
-export const PaymentsPage: React.FC = () => {
-  const [farmerName] = useState(() => getLoggedInFarmer());
-  const [payments, setPayments] = useState<PaymentItem[]>(() => {
-    const dynamicBookings = getBookingsForFarmer(getLoggedInFarmer()).map((bk, idx) => ({
-      id: `INV-${2050 + idx}`,
+function buildPaymentsForFarmer(farmer: string): PaymentItem[] {
+  const paidSet = new Set(getPaidInvoiceIds());
+  const dynamicBookings = getBookingsForFarmer(farmer).map((bk) => {
+    const id = `INV-${bk.id.replace(/[^a-zA-Z0-9]/g, '').slice(-6).toUpperCase() || 'BOOK'}`;
+    const isPaid = bk.status === 'Completed' || paidSet.has(id);
+    return {
+      id,
       equipment: bk.equipmentName,
       date: bk.dateLabel.split('·')[0].trim(),
       hours: 4,
       amount: bk.equipmentName.toLowerCase().includes('harvester') ? 10000 : 3400,
-      status: (bk.status === 'Completed' ? 'Paid' : 'Due') as 'Paid' | 'Due',
-    }));
-    return dynamicBookings.length > 0 ? dynamicBookings : INITIAL_PAYMENTS;
+      status: (isPaid ? 'Paid' : 'Due') as 'Paid' | 'Due',
+    };
   });
+  if (dynamicBookings.length > 0) return dynamicBookings;
+  return INITIAL_PAYMENTS.map((p) => (paidSet.has(p.id) ? { ...p, status: 'Paid' } : p));
+}
+
+export const PaymentsPage: React.FC = () => {
+  const [farmerName, setFarmerName] = useState(() => getLoggedInFarmer());
+  const [payments, setPayments] = useState<PaymentItem[]>(() =>
+    buildPaymentsForFarmer(getLoggedInFarmer())
+  );
+
+  useEffect(() => {
+    const handleSync = () => {
+      const nextFarmer = getLoggedInFarmer();
+      setFarmerName(nextFarmer);
+      setPayments(buildPaymentsForFarmer(nextFarmer));
+    };
+    window.addEventListener('farmgrid:data-updated', handleSync);
+    return () => window.removeEventListener('farmgrid:data-updated', handleSync);
+  }, []);
 
   const markPaid = (id: string) => {
+    markInvoicePaid(id);
     setPayments((prev) => prev.map((p) => (p.id === id ? { ...p, status: 'Paid' } : p)));
   };
 

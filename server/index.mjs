@@ -70,9 +70,13 @@ app.use((err, _req, res, _next) => {
   });
 });
 
-app.listen(PORT, () => {
-  const aiInfo = aiProvider.getInfo();
-  console.log(
-    `FarmGrid backend running on http://localhost:${PORT} (Supabase: ${SUPABASE_URL} | AI: ${aiInfo.model}, configured=${aiInfo.aiConfigured})`
-  );
-});
+if (!process.env.VERCEL) {
+  app.listen(PORT, () => {
+    const aiInfo = aiProvider.getInfo();
+    console.log(
+      `FarmGrid backend running on http://localhost:${PORT} (Supabase: ${SUPABASE_URL} | AI: ${aiInfo.model}, configured=${aiInfo.aiConfigured})`
+    );
+  });
+}
+
+export default app;

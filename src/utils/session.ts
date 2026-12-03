@@ -293,11 +293,17 @@ export function getSharedEquipment(): EquipmentItem[] {
       ? JSON.parse(statusRaw)
       : {};
 
-    return [...custom, ...EQUIPMENT_LIST].map((eq) => ({
-      ...eq,
-      image: resolveFastImage(eq.image, eq.name),
-      status: statusMap[eq.id] ?? eq.status,
-    }));
+    const mergedById = new Map<string, EquipmentItem>();
+    for (const eq of [...custom, ...EQUIPMENT_LIST]) {
+      if (!mergedById.has(eq.id)) {
+        mergedById.set(eq.id, {
+          ...eq,
+          image: resolveFastImage(eq.image, eq.name),
+          status: statusMap[eq.id] ?? eq.status,
+        });
+      }
+    }
+    return Array.from(mergedById.values());
   } catch {
     return EQUIPMENT_LIST;
   }
@@ -437,14 +443,42 @@ export async function syncFromSupabase(): Promise<void> {
           localStorage.setItem(LATEST_REQUEST_XAI_KEY, JSON.stringify(row.value));
         } else if (row.key === 'equipmentStatusMap') {
           localStorage.setItem(EQUIPMENT_STATUS_KEY, JSON.stringify(row.value));
+        } else if (row.key === 'paidInvoices') {
+          localStorage.setItem(PAID_INVOICES_KEY, JSON.stringify(row.value));
         }
       }
     }
 
     // Ensure an actively signed-in Supabase user's profile overrides generic app_state defaults
     await hydrateAuthenticatedUserProfile();
+    if (typeof window !== 'undefined') {
+      window.dispatchEvent(new CustomEvent('farmgrid:data-updated'));
+    }
   } catch {
     // Graceful fallback to localStorage if offline or tables are not yet created
+  }
+}
+
+const PAID_INVOICES_KEY = 'farmgrid_paid_invoices';
+
+export function getPaidInvoiceIds(): string[] {
+  try {
+    const raw = localStorage.getItem(PAID_INVOICES_KEY);
+    return raw ? (JSON.parse(raw) as string[]) : [];
+  } catch {
+    return [];
+  }
+}
+
+export function markInvoicePaid(invoiceId: string): void {
+  try {
+    const existing = new Set(getPaidInvoiceIds());
+    existing.add(invoiceId);
+    const list = Array.from(existing);
+    localStorage.setItem(PAID_INVOICES_KEY, JSON.stringify(list));
+    void supabase.from('app_state').upsert({ key: 'paidInvoices', value: list });
+  } catch {
+    // ignore storage errors
   }
 }
 

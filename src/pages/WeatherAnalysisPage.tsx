@@ -1,10 +1,16 @@
-import React, { useState } from 'react';
+import React, { useEffect, useState } from 'react';
 import { Link } from 'react-router-dom';
 import { DashboardLayout } from '../components/DashboardLayout';
 import { getSyncedWeather } from '../utils/session';
 
 export const WeatherAnalysisPage: React.FC = () => {
-  const [weather] = useState(() => getSyncedWeather());
+  const [weather, setWeather] = useState(() => getSyncedWeather());
+
+  useEffect(() => {
+    const handleSync = () => setWeather(getSyncedWeather());
+    window.addEventListener('farmgrid:data-updated', handleSync);
+    return () => window.removeEventListener('farmgrid:data-updated', handleSync);
+  }, []);
 
   return (
     <DashboardLayout

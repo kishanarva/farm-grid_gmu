@@ -1,4 +1,4 @@
-import React, { useMemo, useState } from 'react';
+import React, { useEffect, useMemo, useState } from 'react';
 import { Link } from 'react-router-dom';
 import { PublicNavbar } from '../components/PublicNavbar';
 import { DashboardLayout } from '../components/DashboardLayout';
@@ -25,7 +25,13 @@ export const EquipmentListingPage: React.FC<{ inDashboard?: boolean }> = ({
   const [priceFilter, setPriceFilter] = useState<string>('any');
   const [availabilityFilter, setAvailabilityFilter] = useState<string>('all');
 
-  const [equipmentList] = useState(() => getSharedEquipment());
+  const [equipmentList, setEquipmentList] = useState(() => getSharedEquipment());
+
+  useEffect(() => {
+    const handleSync = () => setEquipmentList(getSharedEquipment());
+    window.addEventListener('farmgrid:data-updated', handleSync);
+    return () => window.removeEventListener('farmgrid:data-updated', handleSync);
+  }, []);
 
   const filtered = useMemo(() => {
     return equipmentList.filter((item) => {

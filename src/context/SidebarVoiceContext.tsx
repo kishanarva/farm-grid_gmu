@@ -1607,6 +1607,16 @@ export const SidebarVoiceProvider: React.FC<{ children: React.ReactNode }> = ({ 
 
       recognition.onerror = (ev) => {
         setIsListening(false);
+        recognitionRef.current = null;
+        if (
+          (ev.error === 'network' ||
+            ev.error === 'service-not-allowed' ||
+            ev.error === 'language-not-supported') &&
+          aiConnected
+        ) {
+          void startServerRecording();
+          return;
+        }
         if (ev.error === 'not-allowed' || ev.error === 'service-not-allowed') {
           setError('Microphone permission denied. Type your response below.');
         } else if (ev.error === 'no-speech') {
@@ -1645,7 +1655,7 @@ export const SidebarVoiceProvider: React.FC<{ children: React.ReactNode }> = ({ 
       setIsListening(false);
       setError('Microphone unavailable. Type your response below.');
     }
-  }, [isListening, isLoading, isTranscribing, sendQuery, speechCode, startServerRecording, stopSpeaking]);
+  }, [aiConnected, isListening, isLoading, isTranscribing, sendQuery, speechCode, startServerRecording, stopSpeaking]);
 
   const handleClose = useCallback(() => {
     cancelledRef.current = true;

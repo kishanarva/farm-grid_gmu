@@ -31,7 +31,18 @@ export default async function handler(req, res) {
     });
   }
 
-  const body = typeof req.body === 'string' ? JSON.parse(req.body || '{}') : req.body || {};
+  let body = {};
+  if (typeof req.body === 'string') {
+    try {
+      body = JSON.parse(req.body || '{}');
+    } catch {
+      return res.status(400).json({
+        error: { code: 'INVALID_JSON', message: 'Invalid JSON request body.' },
+      });
+    }
+  } else {
+    body = req.body || {};
+  }
   const messages = Array.isArray(body.messages)
     ? body.messages
         .map((m) => ({

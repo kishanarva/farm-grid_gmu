@@ -3,6 +3,7 @@ import { Link } from 'react-router-dom';
 import { DashboardLayout } from '../components/DashboardLayout';
 import { ProfileEditModal } from '../components/ProfileEditModal';
 import { PADDY_BANNER_IMAGE } from '../data/mockData';
+import { useLanguage } from '../i18n/LanguageContext';
 import {
   getBookingsForFarmer,
   getLatestRequestXAI,
@@ -45,6 +46,7 @@ const FARMER_PROFILES = {
 } as const;
 
 export const FarmerDashboardPage: React.FC = () => {
+  const { t } = useLanguage();
   const [loggedInName, setLoggedInName] = useState<string>(() => getLoggedInFarmer());
   const [farmerProfile, setFarmerProfile] = useState<RoleProfile>(() => getRoleProfile('farmer'));
   const [editProfileOpen, setEditProfileOpen] = useState(false);
@@ -66,7 +68,7 @@ export const FarmerDashboardPage: React.FC = () => {
 
   return (
     <DashboardLayout
-      title="Farmer Dashboard"
+      title={t('tabDashboard')}
       headerRight={
         <div className="flex items-center gap-3">
           <select
@@ -117,10 +119,10 @@ export const FarmerDashboardPage: React.FC = () => {
           <div className="flex flex-wrap items-center justify-between gap-4">
             <div>
               <h2 className="font-headline text-display-md-mobile md:text-headline-lg text-light-on-surface">
-                Good Morning, {firstName}!
+                {t('goodMorning')}, {firstName}!
               </h2>
               <p className="text-body-lg text-light-on-surface-variant mt-1">
-                Here&apos;s what&apos;s happening with your farm today.
+                {t('farmTodaySub')}
               </p>
             </div>
             <Link
@@ -130,7 +132,7 @@ export const FarmerDashboardPage: React.FC = () => {
               <span className="material-symbols-outlined text-[20px]" aria-hidden="true">
                 add_circle
               </span>
-              <span>Request Resource</span>
+              <span>{t('tabRequestResource')}</span>
             </Link>
           </div>
 
@@ -140,7 +142,7 @@ export const FarmerDashboardPage: React.FC = () => {
                 <span className="material-symbols-outlined text-[24px]">agriculture</span>
               </span>
               <div>
-                <div className="text-label-md text-light-on-surface-variant">Active Bookings</div>
+                <div className="text-label-md text-light-on-surface-variant">{t('activeBookings')}</div>
                 <div className="font-headline text-headline-lg text-light-on-surface tabular-nums">
                   {String(activeCount).padStart(2, '0')}
                 </div>
@@ -151,7 +153,7 @@ export const FarmerDashboardPage: React.FC = () => {
                 <span className="material-symbols-outlined text-[24px]">history</span>
               </span>
               <div>
-                <div className="text-label-md text-light-on-surface-variant">Previous Bookings</div>
+                <div className="text-label-md text-light-on-surface-variant">{t('previousBookings')}</div>
                 <div className="font-headline text-headline-lg text-light-on-surface tabular-nums">
                   02
                 </div>
@@ -162,7 +164,7 @@ export const FarmerDashboardPage: React.FC = () => {
                 <span className="material-symbols-outlined text-[24px]">task_alt</span>
               </span>
               <div>
-                <div className="text-label-md text-light-on-surface-variant">Completed Bookings</div>
+                <div className="text-label-md text-light-on-surface-variant">{t('completedBookings')}</div>
                 <div className="font-headline text-headline-lg text-light-on-surface tabular-nums">
                   12
                 </div>
@@ -175,7 +177,7 @@ export const FarmerDashboardPage: React.FC = () => {
                 </span>
               </span>
               <div>
-                <div className="text-label-md text-light-on-surface-variant">Total Spent</div>
+                <div className="text-label-md text-light-on-surface-variant">{t('totalSpent')}</div>
                 <div className="font-headline text-headline-lg text-light-on-surface tabular-nums">
                   ₹15,000
                 </div>
@@ -190,7 +192,7 @@ export const FarmerDashboardPage: React.FC = () => {
         <article className="lg:col-span-5 rounded-xl bg-light-surface-container-lowest border border-light-outline-variant/60 p-6 flex flex-col gap-4">
           <div className="flex items-center justify-between">
             <div>
-              <h2 className="font-title text-title-lg text-light-on-surface">Booking Activity</h2>
+              <h2 className="font-title text-title-lg text-light-on-surface">{t('bookingActivity')}</h2>
               <p className="text-label-sm text-light-on-surface-variant">
                 Showing bookings for {loggedInName}
               </p>
@@ -199,7 +201,7 @@ export const FarmerDashboardPage: React.FC = () => {
               to="/master-schedule"
               className="text-label-md font-label text-light-primary hover:underline"
             >
-              View All →
+              {t('viewAll')} →
             </Link>
           </div>
           <div className="flex flex-col gap-3.5">
@@ -264,7 +266,7 @@ export const FarmerDashboardPage: React.FC = () => {
 
         <article className="lg:col-span-4 rounded-xl bg-light-surface-container-lowest border border-light-outline-variant/60 p-6 flex flex-col justify-between gap-4">
           <div className="flex items-center justify-between gap-2">
-            <h2 className="font-title text-title-lg text-light-on-surface">Weather Overview</h2>
+            <h2 className="font-title text-title-lg text-light-on-surface">{t('weatherOverview')}</h2>
             <span className="text-label-sm font-label text-light-primary truncate">
               {weather.cityLabel}
             </span>

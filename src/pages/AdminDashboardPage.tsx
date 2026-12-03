@@ -1,6 +1,8 @@
 import React, { useEffect, useState } from 'react';
 import { Link } from 'react-router-dom';
 import { ProfileEditModal } from '../components/ProfileEditModal';
+import { LanguageSwitcher } from '../components/LanguageSwitcher';
+import { useLanguage } from '../i18n/LanguageContext';
 import { INITIAL_CONFLICTS, PRIORITY_QUEUE, ConflictItem } from '../data/mockData';
 import {
   getAllBookings,
@@ -25,18 +27,18 @@ type AdminTab =
   | 'notifications'
   | 'settings';
 
-const ADMIN_TABS: { id: AdminTab; icon: string; label: string; badge?: string }[] = [
-  { id: 'overview', icon: 'dashboard', label: 'Overview' },
-  { id: 'mapping', icon: 'map', label: 'Regional Mapping' },
-  { id: 'equipment', icon: 'agriculture', label: 'Equipment Management' },
-  { id: 'farmers', icon: 'groups', label: 'Farmer Management' },
-  { id: 'owners', icon: 'handyman', label: 'Owner Management' },
-  { id: 'bookings', icon: 'event_note', label: 'Booking Management' },
-  { id: 'conflicts', icon: 'warning', label: 'Conflict Resolve' },
-  { id: 'reviews', icon: 'star', label: 'Feedback and Review' },
-  { id: 'healing', icon: 'healing', label: 'Automation Healing' },
-  { id: 'notifications', icon: 'notifications', label: 'Notifications' },
-  { id: 'settings', icon: 'settings', label: 'System Settings' },
+const ADMIN_TABS: { id: AdminTab; icon: string; key: string; badge?: string }[] = [
+  { id: 'overview', icon: 'dashboard', key: 'adminOverview' },
+  { id: 'mapping', icon: 'map', key: 'adminRegionalMapping' },
+  { id: 'equipment', icon: 'agriculture', key: 'adminEquipmentMgmt' },
+  { id: 'farmers', icon: 'groups', key: 'adminFarmerMgmt' },
+  { id: 'owners', icon: 'handyman', key: 'adminOwnerMgmt' },
+  { id: 'bookings', icon: 'event_note', key: 'adminBookingMgmt' },
+  { id: 'conflicts', icon: 'warning', key: 'adminConflictResolve' },
+  { id: 'reviews', icon: 'star', key: 'adminFeedbackReview' },
+  { id: 'healing', icon: 'healing', key: 'adminAutomationHealing' },
+  { id: 'notifications', icon: 'notifications', key: 'adminNotifications' },
+  { id: 'settings', icon: 'settings', key: 'adminSystemSettings' },
 ];
 
 const REGIONAL_ZONES = [
@@ -57,6 +59,7 @@ const HEALING_STEPS = [
 ];
 
 export const AdminDashboardPage: React.FC = () => {
+  const { t } = useLanguage();
   const [activeTab, setActiveTab] = useState<AdminTab>('overview');
   const [mobileMenuOpen, setMobileMenuOpen] = useState(false);
 
@@ -143,13 +146,13 @@ export const AdminDashboardPage: React.FC = () => {
             <span className="material-symbols-outlined icon-filled text-[18px]">grid_view</span>
           </span>
           <span className="font-headline text-[20px] font-bold tracking-[-0.025em] text-[#17251C]">
-            FarmGrid
+            {t('brand')}
           </span>
         </Link>
 
         <div className="flex flex-col gap-1.5">
           <div className="px-3 pb-1 text-[0.71rem] font-bold uppercase tracking-[0.05em] text-[#718078]">
-            Admin Control
+            {t('adminControlLabel')}
           </div>
           <nav aria-label="Admin navigation" className="sidebar-nav-3d flex flex-col gap-1">
             {ADMIN_TABS.map((tab) => {
@@ -180,7 +183,7 @@ export const AdminDashboardPage: React.FC = () => {
                     >
                       {tab.icon}
                     </span>
-                    <span className="truncate">{tab.label}</span>
+                    <span className="truncate">{t(tab.key)}</span>
                   </span>
                   {badgeCount > 0 && (
                     <span
@@ -270,13 +273,16 @@ export const AdminDashboardPage: React.FC = () => {
               <span className="material-symbols-outlined text-[20px]">menu</span>
             </button>
             <h1 className="font-headline text-[1.1rem] font-bold tracking-[-0.02em] text-[#17251C] truncate">
-              {ADMIN_TABS.find((t) => t.id === activeTab)?.label}
+              {t(ADMIN_TABS.find((tab) => tab.id === activeTab)?.key || 'adminOverview')}
             </h1>
           </div>
 
-          <span className="px-3.5 py-1.5 rounded-full bg-[#E9F5EA] text-[#075C35] font-label text-[12px] font-semibold">
-            {weather.cityLabel} · {weather.tempC}°C
-          </span>
+          <div className="flex items-center gap-2.5 shrink-0">
+            <LanguageSwitcher />
+            <span className="px-3.5 py-1.5 rounded-full bg-[#E9F5EA] text-[#075C35] font-label text-[12px] font-semibold">
+              {weather.cityLabel} · {weather.tempC}°C
+            </span>
+          </div>
         </header>
 
         <main className="flex-1 p-5 md:p-7 flex flex-col gap-6 w-full">

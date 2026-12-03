@@ -2,6 +2,7 @@ import React, { useMemo, useState } from 'react';
 import { Link } from 'react-router-dom';
 import { DashboardLayout } from '../components/DashboardLayout';
 import { EQUIPMENT_LIST, PRIORITY_QUEUE } from '../data/mockData';
+import { useLanguage } from '../i18n/LanguageContext';
 import {
   addFarmerBooking,
   getLoggedInFarmer,
@@ -119,6 +120,7 @@ function computeEndTime(startTime: string, durationHours: number): string {
 }
 
 export const RequestResourcePage: React.FC = () => {
+  const { t } = useLanguage();
   const initialDraft = useMemo(() => getRequestDraft(), []);
   const [resourceType, setResourceType] = useState(
     () => initialDraft?.resourceType || 'Tractor'
@@ -390,7 +392,7 @@ export const RequestResourcePage: React.FC = () => {
 
   return (
     <DashboardLayout
-      title="Request Resource"
+      title={t('tabRequestResource')}
       backTo={{ label: 'Back to Farmer Dashboard', to: '/farmer-dashboard' }}
     >
       <div className="flex flex-col gap-1">
@@ -398,7 +400,7 @@ export const RequestResourcePage: React.FC = () => {
           DISPATCH COORDINATION
         </span>
         <h2 className="font-headline text-headline-lg text-light-on-surface mt-1">
-          Request Resource
+          {t('tabRequestResource')}
         </h2>
         <p className="text-body-md text-light-on-surface-variant">
           Submit resource demands into the FarmGrid automated matching and priority queue.
@@ -415,7 +417,7 @@ export const RequestResourcePage: React.FC = () => {
                 agriculture
               </span>
               <h3 className="font-title text-title-md text-light-on-surface">
-                1. Select Resource Type
+                {t('reqStep1')}
               </h3>
             </div>
             <div className="grid grid-cols-1 sm:grid-cols-3 gap-3">

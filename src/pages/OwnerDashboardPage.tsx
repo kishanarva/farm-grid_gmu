@@ -2,6 +2,8 @@ import React, { useState } from 'react';
 import { Link } from 'react-router-dom';
 import { EQUIPMENT_LIST, EquipmentItem } from '../data/mockData';
 import { ProfileEditModal } from '../components/ProfileEditModal';
+import { LanguageSwitcher } from '../components/LanguageSwitcher';
+import { useLanguage } from '../i18n/LanguageContext';
 import {
   addRegisteredEquipment,
   getAllBookings,
@@ -34,13 +36,13 @@ interface OwnerVehicle {
   hoursWorked: number;
 }
 
-const OWNER_TABS: { id: OwnerTab; icon: string; label: string }[] = [
-  { id: 'fleet', icon: 'dashboard', label: 'Fleet Dashboard' },
-  { id: 'register', icon: 'add_circle', label: 'Register Machinery' },
-  { id: 'revenue', icon: 'payments', label: 'Total Revenue' },
-  { id: 'history', icon: 'history', label: 'Vehicle Used History' },
-  { id: 'reviews', icon: 'star', label: 'Review and Feedback' },
-  { id: 'status', icon: 'local_shipping', label: 'Status of Vehicle' },
+const OWNER_TABS: { id: OwnerTab; icon: string; key: string }[] = [
+  { id: 'fleet', icon: 'dashboard', key: 'ownerFleetDashboard' },
+  { id: 'register', icon: 'add_circle', key: 'ownerRegisterMachinery' },
+  { id: 'revenue', icon: 'payments', key: 'ownerTotalRevenue' },
+  { id: 'history', icon: 'history', key: 'ownerUsedHistory' },
+  { id: 'reviews', icon: 'star', key: 'ownerReviews' },
+  { id: 'status', icon: 'local_shipping', key: 'ownerVehicleStatus' },
 ];
 
 interface VehicleUsageRecord {
@@ -166,6 +168,7 @@ const OWNER_REVIEWS = [
 ];
 
 export const OwnerDashboardPage: React.FC = () => {
+  const { t } = useLanguage();
   const [activeTab, setActiveTab] = useState<OwnerTab>('fleet');
   const [mobileMenuOpen, setMobileMenuOpen] = useState(false);
 
@@ -320,13 +323,13 @@ export const OwnerDashboardPage: React.FC = () => {
             <span className="material-symbols-outlined icon-filled text-[18px]">grid_view</span>
           </span>
           <span className="font-headline text-[20px] font-bold tracking-[-0.025em] text-[#17251C]">
-            FarmGrid
+            {t('brand')}
           </span>
         </Link>
 
         <div className="flex flex-col gap-1.5">
           <div className="px-3 pb-1 text-[0.71rem] font-bold uppercase tracking-[0.05em] text-[#718078]">
-            Owner Portal
+            {t('ownerPortalLabel')}
           </div>
           <nav aria-label="Owner navigation" className="sidebar-nav-3d flex flex-col gap-1">
             {OWNER_TABS.map((tab) => {
@@ -350,7 +353,7 @@ export const OwnerDashboardPage: React.FC = () => {
                   >
                     {tab.icon}
                   </span>
-                  <span>{tab.label}</span>
+                  <span>{t(tab.key)}</span>
                 </button>
               );
             })}
@@ -429,13 +432,16 @@ export const OwnerDashboardPage: React.FC = () => {
               <span className="material-symbols-outlined text-[20px]">menu</span>
             </button>
             <h1 className="font-headline text-[1.1rem] font-bold tracking-[-0.02em] text-[#17251C] truncate">
-              {OWNER_TABS.find((t) => t.id === activeTab)?.label}
+              {t(OWNER_TABS.find((tab) => tab.id === activeTab)?.key || 'ownerFleetDashboard')}
             </h1>
           </div>
 
-          <span className="px-3.5 py-1.5 rounded-full bg-[#E9F5EA] text-[#075C35] font-label text-[13px] font-semibold">
-            Total Revenue: ₹{totalRevenue.toLocaleString('en-IN')}
-          </span>
+          <div className="flex items-center gap-2.5 shrink-0">
+            <LanguageSwitcher />
+            <span className="px-3.5 py-1.5 rounded-full bg-[#E9F5EA] text-[#075C35] font-label text-[13px] font-semibold">
+              {t('ownerTotalRevenue')}: ₹{totalRevenue.toLocaleString('en-IN')}
+            </span>
+          </div>
         </header>
 
         <main className="flex-1 p-5 md:p-7 flex flex-col gap-6 w-full">

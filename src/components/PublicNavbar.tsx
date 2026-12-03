@@ -1,8 +1,11 @@
 import React from 'react';
 import { Link, useLocation } from 'react-router-dom';
+import { useLanguage } from '../i18n/LanguageContext';
+import { LanguageSwitcher } from './LanguageSwitcher';
 
 export const PublicNavbar: React.FC<{ transparent?: boolean }> = ({ transparent = false }) => {
   const location = useLocation();
+  const { t } = useLanguage();
 
   return (
     <header
@@ -21,7 +24,7 @@ export const PublicNavbar: React.FC<{ transparent?: boolean }> = ({ transparent 
             </span>
           </span>
           <span className="font-headline text-[19px] font-bold tracking-[-0.025em] text-[#16834B]">
-            FarmGrid
+            {t('brand')}
           </span>
         </Link>
 
@@ -34,7 +37,7 @@ export const PublicNavbar: React.FC<{ transparent?: boolean }> = ({ transparent 
                 : 'text-[#718078] hover:text-[#075C35]'
             }`}
           >
-            Home
+            {t('navHome')}
           </Link>
           <Link
             to="/equipment"
@@ -44,41 +47,43 @@ export const PublicNavbar: React.FC<{ transparent?: boolean }> = ({ transparent 
                 : 'text-[#718078] hover:text-[#075C35]'
             }`}
           >
-            Equipment
+            {t('navEquipment')}
           </Link>
           <Link
             to="/farmer-dashboard"
             className="py-1 text-[#718078] hover:text-[#075C35] font-label text-[0.84rem] font-semibold transition-colors"
           >
-            Farmer Portal
+            {t('navFarmerPortal')}
           </Link>
           <Link
             to="/priority-queue"
             className="py-1 text-[#718078] hover:text-[#075C35] font-label text-[0.84rem] font-semibold transition-colors"
           >
-            Priority Queue
+            {t('navPriorityQueue')}
           </Link>
           <Link
             to="/voice-assistant"
             className="py-1 text-[#718078] hover:text-[#075C35] font-label text-[0.84rem] font-semibold transition-colors"
           >
-            Voice AI
+            {t('navVoiceAI')}
           </Link>
         </nav>
 
         <div className="flex items-center gap-2.5">
+          <LanguageSwitcher />
+
           <Link
             to="/auth"
             className="inline-flex items-center justify-center px-5 py-2 rounded-full bg-[#FFFFFF] text-[#17251C] border border-[#E5EAE5] font-label text-[0.84rem] font-semibold hover:border-[#16834B] hover:text-[#075C35] hover:-translate-y-[1px] transition-all duration-state-change"
           >
-            Login
+            {t('login')}
           </Link>
 
           <Link
             to="/auth"
             className="inline-flex items-center justify-center gap-2 px-5 py-2 rounded-full bg-[#121413] text-[#FFFFFF] font-label text-[0.84rem] font-semibold hover:bg-[#075C35] hover:-translate-y-[1px] transition-all duration-state-change"
           >
-            <span>Get Started</span>
+            <span>{t('getStarted')}</span>
           </Link>
         </div>
       </div>

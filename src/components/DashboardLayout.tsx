@@ -1,5 +1,7 @@
 import React, { useState } from 'react';
 import { Link, useLocation } from 'react-router-dom';
+import { useLanguage } from '../i18n/LanguageContext';
+import { LanguageSwitcher } from './LanguageSwitcher';
 
 interface DashboardLayoutProps {
   title: string;
@@ -9,16 +11,16 @@ interface DashboardLayoutProps {
 }
 
 const NAV_ITEMS = [
-  { to: '/farmer-dashboard', icon: 'home', label: 'Dashboard' },
-  { to: '/request-resource', icon: 'add_circle', label: 'Request Resource' },
-  { to: '/weather-analysis', icon: 'partly_cloudy_day', label: 'Weather Analysis' },
-  { to: '/bookings', icon: 'event_note', label: 'Booking' },
-  { to: '/booking-status', icon: 'local_shipping', label: 'Booking Status' },
-  { to: '/payments', icon: 'payments', label: 'Payment' },
-  { to: '/priority-queue', icon: 'format_list_numbered', label: 'Priority Queue' },
-  { to: '/explainable-ai', icon: 'psychology', label: 'Explainable AI' },
-  { to: '/farmer-equipment', icon: 'agriculture', label: 'Browse Equipment' },
-  { to: '/ai-insights', icon: 'auto_awesome', label: 'AI Insights' },
+  { to: '/farmer-dashboard', icon: 'home', key: 'tabDashboard' },
+  { to: '/request-resource', icon: 'add_circle', key: 'tabRequestResource' },
+  { to: '/weather-analysis', icon: 'partly_cloudy_day', key: 'tabWeatherAnalysis' },
+  { to: '/bookings', icon: 'event_note', key: 'tabBooking' },
+  { to: '/booking-status', icon: 'local_shipping', key: 'tabBookingStatus' },
+  { to: '/payments', icon: 'payments', key: 'tabPayment' },
+  { to: '/priority-queue', icon: 'format_list_numbered', key: 'tabPriorityQueue' },
+  { to: '/explainable-ai', icon: 'psychology', key: 'tabExplainableAI' },
+  { to: '/farmer-equipment', icon: 'agriculture', key: 'tabBrowseEquipment' },
+  { to: '/ai-insights', icon: 'auto_awesome', key: 'tabAIInsights' },
 ];
 
 export const DashboardLayout: React.FC<DashboardLayoutProps> = ({
@@ -29,6 +31,7 @@ export const DashboardLayout: React.FC<DashboardLayoutProps> = ({
 }) => {
   const location = useLocation();
   const [mobileMenuOpen, setMobileMenuOpen] = useState(false);
+  const { t } = useLanguage();
 
   const navContent = (
     <div className="flex flex-col justify-between h-full">
@@ -40,13 +43,13 @@ export const DashboardLayout: React.FC<DashboardLayoutProps> = ({
             </span>
           </span>
           <span className="font-headline text-[20px] font-bold tracking-[-0.025em] text-[#17251C]">
-            FarmGrid
+            {t('brand')}
           </span>
         </Link>
 
         <div className="flex flex-col gap-1.5">
           <div className="px-3 pb-1 text-[0.71rem] font-bold uppercase tracking-[0.05em] text-[#718078]">
-            Farmer Portal
+            {t('farmerPortalLabel')}
           </div>
           <nav aria-label="Dashboard navigation" className="sidebar-nav-3d flex flex-col gap-1">
             {NAV_ITEMS.map((item) => {
@@ -71,7 +74,7 @@ export const DashboardLayout: React.FC<DashboardLayoutProps> = ({
                   >
                     {item.icon}
                   </span>
-                  <span>{item.label}</span>
+                  <span>{t(item.key)}</span>
                 </Link>
               );
             })}
@@ -89,9 +92,9 @@ export const DashboardLayout: React.FC<DashboardLayoutProps> = ({
         </span>
         <div className="min-w-0">
           <div className="font-label text-[0.82rem] font-semibold text-[#075C35]">
-            FarmGrid AI Voice
+            {t('voiceTitle')}
           </div>
-          <div className="text-[0.72rem] text-[#718078]">Tap to speak</div>
+          <div className="text-[0.72rem] text-[#718078]">{t('tapToSpeak')}</div>
         </div>
       </Link>
     </div>
@@ -144,7 +147,10 @@ export const DashboardLayout: React.FC<DashboardLayoutProps> = ({
             </h1>
           </div>
 
-          <div className="flex items-center gap-3 shrink-0">{headerRight}</div>
+          <div className="flex items-center gap-3 shrink-0">
+            <LanguageSwitcher />
+            {headerRight}
+          </div>
         </header>
 
         <main className="flex-1 p-5 md:p-7 flex flex-col gap-6 w-full">{children}</main>

@@ -2,12 +2,15 @@ import React, { useState } from 'react';
 import { Link, useNavigate } from 'react-router-dom';
 import { HERO_TRACTOR_IMAGE } from '../data/mockData';
 import { setLoggedInFarmer } from '../utils/session';
+import { useLanguage } from '../i18n/LanguageContext';
+import { LanguageSwitcher } from '../components/LanguageSwitcher';
 
 type AuthMode = 'login' | 'register' | 'forgot';
 type UserRole = 'farmer' | 'owner' | 'admin';
 
 export const AuthPortalPage: React.FC = () => {
   const navigate = useNavigate();
+  const { t } = useLanguage();
   const [authMode, setAuthMode] = useState<AuthMode>('login');
   const [role, setRole] = useState<UserRole>('farmer');
   const [loginInput, setLoginInput] = useState('Ramesh Gowda');
@@ -49,17 +52,9 @@ export const AuthPortalPage: React.FC = () => {
                 eco
               </span>
             </span>
-            <span className="font-headline text-headline-sm text-light-on-primary">FarmGrid</span>
+            <span className="font-headline text-headline-sm text-light-on-primary">{t('brand')}</span>
           </Link>
-          <select
-            aria-label="Preferred language"
-            className="rounded-full bg-light-primary-container border border-light-on-primary/30 text-light-on-primary text-label-md px-3 py-1.5"
-          >
-            <option>English</option>
-            <option>Kannada</option>
-            <option>Hindi</option>
-            <option>Telugu</option>
-          </select>
+          <LanguageSwitcher />
         </div>
 
         <div className="relative z-10 flex flex-col gap-4 my-12">
@@ -75,7 +70,7 @@ export const AuthPortalPage: React.FC = () => {
         <div className="relative z-10 flex items-center gap-6 text-label-md text-light-on-primary/90">
           <span>10K+ Farmers</span>
           <span>Verified Owners</span>
-          <span>4 Languages</span>
+          <span>13 Indian Languages</span>
         </div>
       </aside>
 
@@ -84,9 +79,9 @@ export const AuthPortalPage: React.FC = () => {
           <div className="flex items-center gap-2 p-1 rounded-full bg-light-surface-container-low">
             {(
               [
-                { id: 'login', label: 'Sign In' },
-                { id: 'register', label: 'Create Account' },
-                { id: 'forgot', label: 'Reset' },
+                { id: 'login', label: t('signIn') },
+                { id: 'register', label: t('createAccount') },
+                { id: 'forgot', label: t('reset') },
               ] as const
             ).map((tab) => (
               <button
@@ -109,7 +104,7 @@ export const AuthPortalPage: React.FC = () => {
 
           <div className="flex flex-col gap-2">
             <span className="font-label text-label-md text-light-on-surface-variant">
-              Select Your Role
+              {t('selectRole')}
             </span>
             <div className="grid grid-cols-3 gap-2">
               {(

@@ -1,4 +1,5 @@
 import { BrowserRouter, Navigate, Route, Routes } from 'react-router-dom';
+import { LanguageProvider } from './i18n/LanguageContext';
 import { LandingPage } from './pages/LandingPage';
 import { EquipmentListingPage } from './pages/EquipmentListingPage';
 import { EquipmentDetailsPage } from './pages/EquipmentDetailsPage';
@@ -21,8 +22,9 @@ import { PaymentsPage } from './pages/PaymentsPage';
 
 export function App() {
   return (
-    <BrowserRouter>
-      <Routes>
+    <LanguageProvider>
+      <BrowserRouter>
+        <Routes>
         <Route path="/" element={<LandingPage />} />
         <Route path="/equipment" element={<EquipmentListingPage />} />
         <Route path="/equipment/:id" element={<EquipmentDetailsPage />} />
@@ -46,7 +48,8 @@ export function App() {
         <Route path="/payments" element={<PaymentsPage />} />
         <Route path="*" element={<Navigate to="/" replace />} />
       </Routes>
-    </BrowserRouter>
+      </BrowserRouter>
+    </LanguageProvider>
   );
 }
 

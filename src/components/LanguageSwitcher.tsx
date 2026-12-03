@@ -6,7 +6,10 @@ export const LanguageSwitcher: React.FC = () => {
   const { lang, setLang } = useLanguage();
 
   return (
-    <div className="inline-flex items-center gap-1.5 rounded-full bg-white border border-[#E5EAE5] px-3 py-1.5">
+    <div
+      data-no-translate="true"
+      className="inline-flex items-center gap-1.5 rounded-full bg-white border border-[#E5EAE5] px-3 py-1.5"
+    >
       <span className="material-symbols-outlined text-[16px] text-[#075C35]" aria-hidden="true">
         language
       </span>
@@ -25,3 +28,4 @@ export const LanguageSwitcher: React.FC = () => {
     </div>
   );
 };
+

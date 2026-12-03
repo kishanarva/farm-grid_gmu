@@ -318,9 +318,9 @@ export const FarmerDashboardPage: React.FC = () => {
         </article>
       </section>
 
-      {/* Bottom Row: Nearby Equipment & Upcoming Schedule */}
-      <section className="grid grid-cols-1 lg:grid-cols-12 gap-6 items-stretch">
-        <article className="lg:col-span-8 rounded-xl bg-light-surface-container-lowest border border-light-outline-variant/60 p-6 flex flex-col gap-4">
+      {/* Bottom Row: Full-Width Nearby Equipment */}
+      <section className="grid grid-cols-1 gap-6 items-stretch">
+        <article className="rounded-xl bg-light-surface-container-lowest border border-light-outline-variant/60 p-6 flex flex-col gap-4">
           <div className="flex items-center justify-between">
             <h2 className="font-title text-title-lg text-light-on-surface">Nearby Equipment</h2>
             <Link
@@ -330,14 +330,14 @@ export const FarmerDashboardPage: React.FC = () => {
               View All →
             </Link>
           </div>
-          <div className="grid grid-cols-1 sm:grid-cols-3 gap-4">
+          <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-3 gap-4">
             {nearbyEquipment.map((eq) => (
               <Link
                 key={eq.id}
                 to={`/farmer-equipment/${eq.id}`}
                 className="rounded-xl border border-light-outline-variant/60 p-3.5 flex flex-col gap-2.5 hover:border-light-primary"
               >
-                <div className="w-full h-28 rounded-lg bg-light-surface-container-low overflow-hidden flex items-center justify-center">
+                <div className="w-full h-36 rounded-lg bg-light-surface-container-low overflow-hidden flex items-center justify-center">
                   <img
                     src={eq.image}
                     alt={eq.name}
@@ -371,50 +371,6 @@ export const FarmerDashboardPage: React.FC = () => {
                 </div>
               </Link>
             ))}
-          </div>
-        </article>
-
-        <article className="lg:col-span-4 rounded-xl bg-light-surface-container-lowest border border-light-outline-variant/60 p-6 flex flex-col justify-between gap-4">
-          <div className="flex items-center justify-between">
-            <h2 className="font-title text-title-lg text-light-on-surface">Upcoming Schedule</h2>
-            <Link
-              to="/master-schedule"
-              className="text-label-md font-label text-light-primary hover:underline"
-            >
-              View Calendar →
-            </Link>
-          </div>
-          <div className="grid grid-cols-5 gap-2 text-center">
-            {[
-              { day: 'Mon', num: 16, active: false },
-              { day: 'Tue', num: 17, active: true },
-              { day: 'Wed', num: 18, active: false },
-              { day: 'Thu', num: 19, active: false },
-              { day: 'Fri', num: 20, active: false },
-            ].map((d) => (
-              <div
-                key={d.day}
-                className={`p-2.5 rounded-lg ${
-                  d.active
-                    ? 'bg-light-primary text-light-on-primary'
-                    : 'text-light-on-surface-variant'
-                }`}
-              >
-                <div className="text-label-sm">{d.day}</div>
-                <div className="font-title text-title-md tabular-nums">{d.num}</div>
-              </div>
-            ))}
-          </div>
-          <div className="rounded-xl bg-light-surface-container-low p-4 flex items-center gap-3">
-            <span className="w-11 h-11 rounded-lg bg-success-container text-on-success-container flex items-center justify-center shrink-0">
-              <span className="material-symbols-outlined text-[22px]">agriculture</span>
-            </span>
-            <div>
-              <div className="font-label text-label-lg text-light-on-surface">Tractor Booking</div>
-              <div className="text-label-sm text-light-on-surface-variant tabular-nums">
-                9:00 AM – 1:00 PM
-              </div>
-            </div>
           </div>
         </article>
       </section>

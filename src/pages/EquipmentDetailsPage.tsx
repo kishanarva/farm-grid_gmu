@@ -48,7 +48,12 @@ export const EquipmentDetailsPage: React.FC<{ inDashboard?: boolean }> = ({
         <div className="grid grid-cols-1 lg:grid-cols-12 gap-8 items-start">
           <div className="lg:col-span-7 flex flex-col gap-6">
             <div className="rounded-xl overflow-hidden bg-light-surface-container-low border border-light-outline-variant/60 h-80">
-              <img src={item.image} alt={item.name} className="w-full h-full object-cover" />
+              <img
+                src={item.image}
+                alt={item.name}
+                decoding="async"
+                className="w-full h-full object-cover"
+              />
             </div>
 
             <div className="rounded-xl bg-light-surface-container-lowest border border-light-outline-variant/60 p-6 flex flex-col gap-4">

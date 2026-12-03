@@ -1,6 +1,7 @@
 import React, { useEffect, useState } from 'react';
 import { getRoleProfile, RoleProfile, saveRoleProfile } from '../utils/session';
 import { supabase } from '../lib/supabase';
+import { compressImageFile } from '../utils/imageOptimize';
 
 interface ProfileEditModalProps {
   role: 'farmer' | 'owner' | 'admin';
@@ -55,16 +56,21 @@ export const ProfileEditModal: React.FC<ProfileEditModalProps> = ({
     };
   }, []);
 
-  const handlePhotoUpload = (e: React.ChangeEvent<HTMLInputElement>) => {
+  const handlePhotoUpload = async (e: React.ChangeEvent<HTMLInputElement>) => {
     const file = e.target.files?.[0];
     if (!file) return;
-    const reader = new FileReader();
-    reader.onload = () => {
-      if (typeof reader.result === 'string') {
-        setForm((prev) => ({ ...prev, avatar: reader.result as string }));
-      }
-    };
-    reader.readAsDataURL(file);
+    try {
+      const { dataUrl } = await compressImageFile(file, 480, 0.8);
+      setForm((prev) => ({ ...prev, avatar: dataUrl }));
+    } catch {
+      const reader = new FileReader();
+      reader.onload = () => {
+        if (typeof reader.result === 'string') {
+          setForm((prev) => ({ ...prev, avatar: reader.result as string }));
+        }
+      };
+      reader.readAsDataURL(file);
+    }
   };
 
   const handleSubmit = async (e: React.FormEvent) => {

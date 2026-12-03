@@ -6,6 +6,7 @@ import { LanguageSwitcher } from '../components/LanguageSwitcher';
 import { useLanguage } from '../i18n/LanguageContext';
 import { supabase } from '../lib/supabase';
 import { RoleProfile, saveRoleProfile, setEquipmentStatus } from '../utils/session';
+import { compressImageFile } from '../utils/imageOptimize';
 
 type OwnerTab = 'fleet' | 'register' | 'revenue' | 'history' | 'reviews' | 'status';
 
@@ -467,11 +468,20 @@ export const OwnerDashboardPage: React.FC = () => {
 
     const uploadedUrls: string[] = [];
     for (const file of Array.from(files)) {
-      const ext = file.name.split('.').pop() || 'jpg';
-      const filePath = `${ownerId}/${Date.now()}-${Math.random().toString(36).slice(2, 7)}.${ext}`;
+      let uploadBody: Blob | File = file;
+      let fallbackDataUrl = '';
+      try {
+        const compressed = await compressImageFile(file, 960, 0.8);
+        uploadBody = compressed.blob;
+        fallbackDataUrl = compressed.dataUrl;
+      } catch {
+        uploadBody = file;
+      }
+
+      const filePath = `${ownerId}/${Date.now()}-${Math.random().toString(36).slice(2, 7)}.jpg`;
       const { error: uploadErr } = await supabase.storage
         .from('farmgrid-media')
-        .upload(filePath, file, { upsert: true });
+        .upload(filePath, uploadBody, { upsert: true, contentType: 'image/jpeg' });
 
       if (!uploadErr) {
         const { data: pub } = supabase.storage.from('farmgrid-media').getPublicUrl(filePath);
@@ -481,13 +491,16 @@ export const OwnerDashboardPage: React.FC = () => {
         }
       }
 
-      // Fallback to Data URL if bucket upload fails
-      const dataUrl = await new Promise<string>((resolve) => {
-        const reader = new FileReader();
-        reader.onload = () => resolve(typeof reader.result === 'string' ? reader.result : '');
-        reader.readAsDataURL(file);
-      });
-      if (dataUrl) uploadedUrls.push(dataUrl);
+      if (fallbackDataUrl) {
+        uploadedUrls.push(fallbackDataUrl);
+      } else {
+        const dataUrl = await new Promise<string>((resolve) => {
+          const reader = new FileReader();
+          reader.onload = () => resolve(typeof reader.result === 'string' ? reader.result : '');
+          reader.readAsDataURL(file);
+        });
+        if (dataUrl) uploadedUrls.push(dataUrl);
+      }
     }
 
     setNewImages((prev) => [...prev, ...uploadedUrls]);

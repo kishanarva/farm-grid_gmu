@@ -162,7 +162,13 @@ export const EquipmentListingPage: React.FC<{ inDashboard?: boolean }> = ({
               >
                 <div className="p-4 pb-0">
                   <div className="w-full h-48 rounded-lg bg-light-surface-container-low overflow-hidden">
-                    <img src={item.image} alt={item.name} className="w-full h-full object-cover" />
+                    <img
+                      src={item.image}
+                      alt={item.name}
+                      loading="lazy"
+                      decoding="async"
+                      className="w-full h-full object-cover"
+                    />
                   </div>
                 </div>
                 <div className="p-5 flex-1 flex flex-col gap-3">

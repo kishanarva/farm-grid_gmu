@@ -360,6 +360,8 @@ export const FarmerDashboardPage: React.FC = () => {
                   <img
                     src={eq.image}
                     alt={eq.name}
+                    loading="lazy"
+                    decoding="async"
                     onError={(e) => {
                       e.currentTarget.style.display = 'none';
                     }}

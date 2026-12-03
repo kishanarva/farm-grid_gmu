@@ -13,13 +13,24 @@ export interface FarmerBooking {
 const FARMER_KEY = 'farmgrid_logged_in_farmer';
 const BOOKINGS_KEY = 'farmgrid_farmer_bookings';
 
+export function resolveFastImage(url: string | undefined, nameHint = ''): string {
+  if (url && !url.includes('lh3.googleusercontent.com')) return url;
+  const n = nameHint.toLowerCase();
+  if (n.includes('harvester') || n.includes('thresher')) return '/images/combine-harvester.jpg';
+  if (n.includes('power') && n.includes('tiller')) return '/images/power-tiller.jpg';
+  if (n.includes('rotavator') || n.includes('tiller')) return '/images/rotavator-tiller.jpg';
+  if (n.includes('seed') || n.includes('cultivator') || n.includes('sprayer'))
+    return '/images/seed-drill-cultivator.jpg';
+  if (n.includes('john deere')) return '/farm-bg.jpg?v=5';
+  return '/images/mahindra-tractor.jpg';
+}
+
 const DEFAULT_BOOKINGS: FarmerBooking[] = [
   {
     id: 'bk-1',
     farmerName: 'Ramesh Gowda',
     equipmentName: 'Mahindra 575 DI Tractor',
-    image:
-      'https://lh3.googleusercontent.com/aida/ALJJyrBllc2InvPQNBsW719u_iItgsxVPyuqmK8I2snylIrTyG8EmClGk37IJ9drj2qArDvFfc6_nAa2vX3mFfnnfTHD69p0Xq5wqY7rWDny3uB1aLh85zoddfMMrse_k9rHdr-w2HRFiwv8M32IUVMSnKZCWuD-sku8SNasPQ0Pnc0DYP8hyu0Rm-VsOmKWVWun9ZGo1WO-RX-afsHjpDpHDWI2Jo9TSH-DIl8-FQzmUIQwNH_IUqOeXlO3DVwGF3hSyy4-m-Vf',
+    image: '/images/mahindra-tractor.jpg',
     dateLabel: 'Jun 16, 2026 · 9:00 AM',
     status: 'Confirmed',
   },
@@ -27,8 +38,7 @@ const DEFAULT_BOOKINGS: FarmerBooking[] = [
     id: 'bk-2',
     farmerName: 'Ramesh Gowda',
     equipmentName: 'Swaraj 744 FE Tractor',
-    image:
-      'https://lh3.googleusercontent.com/aida/ALJJyrAPXFd7OBQRiJaHGWuDwd7sia--ZtgihMsGzVQ5Gur5X47B2a1Qh9KtsXENm9zMVd5Q8PArnQli8969_g796As9G7-J5K3aG4R1HvI6rpN1rsVPT8TDsedY-RDg8c3J6P8KK020cgOjSXtDxyTZ4fcpIVDLUYLWDZ2XazeLlPXTjdEX5bLhfdai1vvL2IIATf2dgOD05xLauyWy3TTeReyVzdsN9LdTywOaMieNSe7WwvQcNTnt-5tX5vC5EToqNNt-gw',
+    image: '/images/mahindra-tractor.jpg',
     dateLabel: 'Jun 17, 2026 · 6:00 AM',
     status: 'Pending',
   },
@@ -36,8 +46,7 @@ const DEFAULT_BOOKINGS: FarmerBooking[] = [
     id: 'bk-3',
     farmerName: 'Ramesh Gowda',
     equipmentName: 'Combine Harvester X9',
-    image:
-      'https://lh3.googleusercontent.com/aida/ALJJyrCkskQSG8B-fmxFRf9TUe1aWTbfqLlMuU5Hs9Di37KUUOmn_OOf8LqXW2Bukgwqvz-qhqvBq5i-lttHGzHNhUN1uCiRYw4_zgI0iLKNoytoXFPqba9_j-9VrkqIbipPXb8JPMP2M96-6HSDWRUhYRXiIDMN5MpB0k3WvVkim6ABzEC6FntbeQAn7QUZb7oi2dPRR7CqiwLGy4eSPFVvRUg1IdTjbe4fyFvVfhTKP-z12bHKrMoyMETmToy9tB2kmlNa3W9lwg',
+    image: '/images/combine-harvester.jpg',
     dateLabel: 'Jun 18, 2026 · 9:00 AM',
     status: 'Confirmed',
   },
@@ -45,8 +54,7 @@ const DEFAULT_BOOKINGS: FarmerBooking[] = [
     id: 'bk-4',
     farmerName: 'Farmer Ravi',
     equipmentName: 'Combine Harvester X9',
-    image:
-      'https://lh3.googleusercontent.com/aida/ALJJyrCkskQSG8B-fmxFRf9TUe1aWTbfqLlMuU5Hs9Di37KUUOmn_OOf8LqXW2Bukgwqvz-qhqvBq5i-lttHGzHNhUN1uCiRYw4_zgI0iLKNoytoXFPqba9_j-9VrkqIbipPXb8JPMP2M96-6HSDWRUhYRXiIDMN5MpB0k3WvVkim6ABzEC6FntbeQAn7QUZb7oi2dPRR7CqiwLGy4eSPFVvRUg1IdTjbe4fyFvVfhTKP-z12bHKrMoyMETmToy9tB2kmlNa3W9lwg',
+    image: '/images/combine-harvester.jpg',
     dateLabel: 'Dec 03, 2026 · 10:00 AM',
     status: 'Confirmed',
   },
@@ -66,7 +74,9 @@ export function getBookingsForFarmer(farmerName: string): FarmerBooking[] {
     const raw = localStorage.getItem(BOOKINGS_KEY);
     const all: FarmerBooking[] = raw ? JSON.parse(raw) : DEFAULT_BOOKINGS;
     const normalized = farmerName.trim().toLowerCase();
-    return all.filter((b) => b.farmerName.trim().toLowerCase() === normalized);
+    return all
+      .filter((b) => b.farmerName.trim().toLowerCase() === normalized)
+      .map((b) => ({ ...b, image: resolveFastImage(b.image, b.equipmentName) }));
   } catch {
     return DEFAULT_BOOKINGS.filter(
       (b) => b.farmerName.trim().toLowerCase() === farmerName.trim().toLowerCase()
@@ -260,7 +270,10 @@ export function setSyncedWeather(weather: WeatherTelemetry): void {
 export function getAllBookings(): FarmerBooking[] {
   try {
     const raw = localStorage.getItem(BOOKINGS_KEY);
-    return raw ? JSON.parse(raw) : DEFAULT_BOOKINGS;
+    return (raw ? (JSON.parse(raw) as FarmerBooking[]) : DEFAULT_BOOKINGS).map((b) => ({
+      ...b,
+      image: resolveFastImage(b.image, b.equipmentName),
+    }));
   } catch {
     return DEFAULT_BOOKINGS;
   }
@@ -280,6 +293,7 @@ export function getSharedEquipment(): EquipmentItem[] {
 
     return [...custom, ...EQUIPMENT_LIST].map((eq) => ({
       ...eq,
+      image: resolveFastImage(eq.image, eq.name),
       status: statusMap[eq.id] ?? eq.status,
     }));
   } catch {

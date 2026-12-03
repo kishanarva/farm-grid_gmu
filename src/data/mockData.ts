@@ -78,17 +78,13 @@ export interface ConflictItem {
   recommendedAction: string;
 }
 
-export const HERO_TRACTOR_IMAGE =
-  'https://lh3.googleusercontent.com/aida/ALJJyrBqLAoL8njRJO82R9O_RV5kj0BjpOJqX6hDdNM8msVtl_MYKMqtHeEaIjW8hENQuibiMoINVQNeD2nZP8EosjY_nCdjyw2E4vbf_thNAfa6YbnOGuYyVQ8FtzDAHk96cb9vB2Asi4ZfwI-mdXXhJooObkTRgAjO_jeNqH5PoykdiPaDTIQThg6icv47LIWbIsZdrc6wPZUQah7qAAwJTbaCxyvgkJZSw6dfh-0_nWRiHvLEMesxMZ0KkPi2zg';
+export const HERO_TRACTOR_IMAGE = '/farm-bg.jpg?v=5';
 
-export const AI_AVATAR_IMAGE =
-  'https://lh3.googleusercontent.com/aida/ALJJyrCQbbf0bYpDmF7tWZfZPhQh4H--HBLcith7hjeCiya17seihvZVESbsmF8tKonEl88EiUku2Bdz6iAT-mRZlTO83h1aQXjobtK7RZSqwxAK0j9NdrhypoFsGCs8BhwV2Tc2lzSnZLxzwBTZKgBTEGymghONoIg8X-J_pISVg-UcEB59w-Rwv_KZwmFEfqCJ88SpBr8VmMrkLsiOuELKeJ8YFIg2DqTKS1UvCjYCpK_gsLguqAb7vciOEsU';
+export const AI_AVATAR_IMAGE = '/images/ai-avatar.svg';
 
-export const FARMER_AVATAR_IMAGE =
-  'https://lh3.googleusercontent.com/aida/ALJJyrABNkha9tXR7TVVDiBst97Ug-plQh2rl4yRw2bZtDEYNi7Td5320_0QzySXNcWBTKcbalXHnOKYCf_8t-dlrmlXcaq8G0nYzajhXbV0HqZkAuA9akeVF0GsueO-JwQYgkfnyZGYFNgX_cu2FsG_qqoTQrH0hiG_boF0WdyAXNrMg8JD_SJel0q_iafdsFhbXt4bw0wEZNbKsV6Rpuk3OFPtgrrkIgJy7hnXq9JADW5HJzlmmy4wsdmirIQD6v3f';
+export const FARMER_AVATAR_IMAGE = '/images/mahindra-tractor.jpg';
 
-export const PADDY_BANNER_IMAGE =
-  'https://lh3.googleusercontent.com/aida/ALJJyrDc1VB5V-Csj6PXFTSexvc7d6BdiKTBoSTK1m_n4UTny6PVhljzAUgX2rR0oVGtWJjbpFigIXyOoxUnQYcSDqiD3lTcq_9JVX8KJDgFAzAM-0n832WIPPoVZ_3p4R8Pu6D-Meh7Yjm_NQYMP53RewP8D3ZAiidouHnLNpOl3TS67tpLVMAzkYweiQ-l4Efwn7APfOGGYEp4FE9IEEbJOwGrAZJUmqrXQJgVZ4Au1K-sujwbWSupCt29L_4';
+export const PADDY_BANNER_IMAGE = '/images/paddy-banner.jpg';
 
 export const EQUIPMENT_LIST: EquipmentItem[] = [
   {
@@ -106,8 +102,7 @@ export const EQUIPMENT_LIST: EquipmentItem[] = [
     owner: 'Rajesh Patel',
     ownerVillage: 'Mandya North',
     status: 'Available',
-    image:
-      'https://lh3.googleusercontent.com/aida/ALJJyrBllc2InvPQNBsW719u_iItgsxVPyuqmK8I2snylIrTyG8EmClGk37IJ9drj2qArDvFfc6_nAa2vX3mFfnnfTHD69p0Xq5wqY7rWDny3uB1aLh85zoddfMMrse_k9rHdr-w2HRFiwv8M32IUVMSnKZCWuD-sku8SNasPQ0Pnc0DYP8hyu0Rm-VsOmKWVWun9ZGo1WO-RX-afsHjpDpHDWI2Jo9TSH-DIl8-FQzmUIQwNH_IUqOeXlO3DVwGF3hSyy4-m-Vf',
+    image: '/images/mahindra-tractor.jpg',
     description:
       'High-torque 4-cylinder tractor ideal for heavy ploughing, rotavation, and haulage across wet paddy and sugarcane fields.',
     features: ['GPS Tracked', 'Operator Included', 'Dual Clutch PTO', 'Fuel Efficient'],
@@ -127,8 +122,7 @@ export const EQUIPMENT_LIST: EquipmentItem[] = [
     owner: 'Mahesh Gowda',
     ownerVillage: 'Srirangapatna',
     status: 'Available',
-    image:
-      'https://lh3.googleusercontent.com/aida/ALJJyrAPXFd7OBQRiJaHGWuDwd7sia--ZtgihMsGzVQ5Gur5X47B2a1Qh9KtsXENm9zMVd5Q8PArnQli8969_g796As9G7-J5K3aG4R1HvI6rpN1rsVPT8TDsedY-RDg8c3J6P8KK020cgOjSXtDxyTZ4fcpIVDLUYLWDZ2XazeLlPXTjdEX5bLhfdai1vvL2IIATf2dgOD05xLauyWy3TTeReyVzdsN9LdTywOaMieNSe7WwvQcNTnt-5tX5vC5EToqNNt-gw',
+    image: '/images/mahindra-tractor.jpg',
     description:
       'Reliable mid-range utility tractor with multispeed PTO, suited for seed drilling, spraying, and medium tilling.',
     features: ['Standby Certified', 'Power Steering', 'Operator Included', 'Oil Immersed Brakes'],
@@ -148,8 +142,7 @@ export const EQUIPMENT_LIST: EquipmentItem[] = [
     owner: 'Vikram Rao',
     ownerVillage: 'Maddur',
     status: 'Available',
-    image:
-      'https://lh3.googleusercontent.com/aida/ALJJyrCkskQSG8B-fmxFRf9TUe1aWTbfqLlMuU5Hs9Di37KUUOmn_OOf8LqXW2Bukgwqvz-qhqvBq5i-lttHGzHNhUN1uCiRYw4_zgI0iLKNoytoXFPqba9_j-9VrkqIbipPXb8JPMP2M96-6HSDWRUhYRXiIDMN5MpB0k3WvVkim6ABzEC6FntbeQAn7QUZb7oi2dPRR7CqiwLGy4eSPFVvRUg1IdTjbe4fyFvVfhTKP-z12bHKrMoyMETmToy9tB2kmlNa3W9lwg',
+    image: '/images/combine-harvester.jpg',
     description:
       'High-capacity grain combine harvester with low grain loss sensor and rapid unloading auger for paddy and wheat.',
     features: ['14ft Cutter Bar', 'Grain Loss Monitor', 'Trained Operator', 'Night LED Array'],
@@ -169,8 +162,7 @@ export const EQUIPMENT_LIST: EquipmentItem[] = [
     owner: 'Kiran Reddy',
     ownerVillage: 'Pandavapura',
     status: 'Available',
-    image:
-      'https://lh3.googleusercontent.com/aida/ALJJyrDzKobHD0jFhIOe--4aLDYaKvWg2tY1rrz5lBZGGxfi3DnabWLQkJ-ZCohxVAxi4mmEsCVP_ArkCyTWAyyqhiMcXjtXmsmrlO7LKnpkCI-t3Ikxx1V1tsz2c6XeK-NPLSGw8hB7vDn3gj8pgF3SglcWw_N9lR2LzuHSfCM1QZoJGCjdwa4R5_cIDYowzHgaKO8MdGO8JamgNzr9BUx3J4UUAuwbzso2-oUG4A9p8AquuNdAUZwzPQWysGeHRsQ',
+    image: '/images/rotavator-tiller.jpg',
     description:
       'Heavy-duty 42-blade L-type rotavator for fine seedbed preparation and residue incorporation.',
     features: ['42 Boron Blades', 'Multi-Speed Gearbox', 'Adjustable Depth Skid'],
@@ -190,7 +182,7 @@ export const EQUIPMENT_LIST: EquipmentItem[] = [
     owner: 'Anand Verma',
     ownerVillage: 'Mandya South',
     status: 'Booked Today',
-    image: HERO_TRACTOR_IMAGE,
+    image: '/farm-bg.jpg?v=5',
     description:
       'Turbocharged 55 HP tractor with 4WD option and high hydraulic lift capacity for demanding field operations.',
     features: ['4WD Traction', '2000 kg Lift', 'Operator Included', 'Live Telemetry'],
@@ -210,8 +202,7 @@ export const EQUIPMENT_LIST: EquipmentItem[] = [
     owner: 'Basavaiah S.',
     ownerVillage: 'Malavalli',
     status: 'Available',
-    image:
-      'https://lh3.googleusercontent.com/aida/ALJJyrD8hs_l8fGUmAY2LIEKDFdZmgp4ko68kww05q4TCVfJf5Q_eBMjsrrILBZKZJszG5SQ2gROgSJbjJJHBD9qrTsPDwDymO-NqS-iNrI9XdB1toH5es9ZSzFBhM4B9EvyClvEXOOQkIx4TQvoCCjTLIS-s4ruhrOSX2e8ECt-9xk92WWUDlj3cV27Vz1hCCQu5ucnEY6UlNRPELQSCW97Bzk_QdWIE57bAoCP7Rgt_veV4SxGjOsLASItQgpFD4UwfSXV',
+    image: '/images/rotavator-tiller.jpg',
     description:
       'Tractor + heavy rotary tiller combo for single-pass deep soil pulverization.',
     features: ['Single-Pass Prep', 'Combo Rate', 'Operator Included'],
@@ -231,8 +222,7 @@ export const EQUIPMENT_LIST: EquipmentItem[] = [
     owner: 'Mohan Rao',
     ownerVillage: 'Nagamangala',
     status: 'Available',
-    image:
-      'https://lh3.googleusercontent.com/aida/ALJJyrBQ8Nvhl5Nx5eYJuPNsmTYWrZbR0xNSbn0wcICJdhBsu4AbFQ_9CaVozexkSshoXWQzpttUSKr2fpkCS0MX2WbocSWHCpzwiso6s6tmabDkddDxXPbjV8xG6qhlGvf82m-P-XC_cNx6jyXT9pd4sqhWFlBDiKWDQ1i4YF0Z5JmGxCelJ7gnAuAF3ek5mLsjtMSkYhnJ0P7zQtG1oTjFbwWOkosiY31lLFaSMOCBsMpvlrU_nBMHOnFKZntzj53g2A',
+    image: '/images/power-tiller.jpg',
     description:
       'Compact walk-behind power tiller ideal for inter-cultivation, orchard rows, and small terraced plots.',
     features: ['Compact Footprint', 'Low Fuel Burn', 'Easy Maneuver'],
@@ -252,8 +242,7 @@ export const EQUIPMENT_LIST: EquipmentItem[] = [
     owner: 'Praveen K.',
     ownerVillage: 'Mandya Central',
     status: 'Available',
-    image:
-      'https://lh3.googleusercontent.com/aida/ALJJyrAgPikvi-cHPdXPwDXhb92HJQpr0TN4OwbkQTKObjt1RWJKHU9c7R5G_nLsvZafZ_gTHpJBZp4vSbLCk-0SmDVqGWKmP_hh8Y-iV89HRmH1tGtQbQKllWBg3VkgMvvcTIxh9EuQfCXE44wy8Zu62POTulcQgSrEvL5eh7CgoKiY1Myj7rmC0pOH6ZHL5ja0v776B52CkfJuTkJa95FiDd4edn_CTczGE7hxhqrHv0HaY2RZ_JZmVxFf23GyA3WI',
+    image: '/images/seed-drill-cultivator.jpg',
     description:
       'Precision 9-row zero-till seed & fertilizer drill with uniform depth control.',
     features: ['9-Row Precision', 'Fertilizer Hopper', 'Uniform Depth'],
@@ -273,8 +262,7 @@ export const EQUIPMENT_LIST: EquipmentItem[] = [
     owner: 'Harish N.',
     ownerVillage: 'Krishnarajpet',
     status: 'Available',
-    image:
-      'https://lh3.googleusercontent.com/aida/ALJJyrBIubKRCbJdJSoWe6KMA9KAkhnYvlbaNhMbzzUa95ib8BBAvrvbrs__VWZ5Viu2_392_lzBghaS_8q4ElpsKUuRvtcialR1aYQAM0SWFt9q7eL-EDZ1AO8oreB2HS3GRFwm88jFwzmgIWhXw5nHEwo2MnnV72s9F-B9FTqiHNhdUJoZTHzVwvkn2X1yohpoPMJTuCeQnQVE_1dNk5K6iSqPxNcLlZzM4dK8vCw5vSjWg9P4k5gPJLyubv3mjlnI',
+    image: '/images/seed-drill-cultivator.jpg',
     description:
       'Spring-loaded 9-tyne rigid cultivator for primary & secondary soil loosening.',
     features: ['Spring-Loaded Tynes', 'Quick Hitch', 'Weed Control'],
@@ -294,8 +282,7 @@ export const EQUIPMENT_LIST: EquipmentItem[] = [
     owner: 'Deepak S.',
     ownerVillage: 'Maddur',
     status: 'Available',
-    image:
-      'https://lh3.googleusercontent.com/aida/ALJJyrC8WD43U3yW1UjnMDDIzxhfm7_m0AF-yhDB9P9EE9xPaPeyVDmVKHBIhK1c-klFIUq98RDB02TuvUdzU_l9JePVboyqqH71PR-09IV5VEtgmpior7yTqSdvZJBf7s7U5N6IphdghTf3EXwEzixn3hG4s0824YecpNZz2kBeimrHHGLXpWbge9kgyQExi031hn-32Q3d4eJc9xqN5ksCTtAZm7bOl2_3-IyE2yyK4JoBxeLGFQkB0EZBSuMO',
+    image: '/images/seed-drill-cultivator.jpg',
     description:
       'Tractor-mounted 400L hydraulic boom sprayer with anti-drift nozzles for uniform crop protection.',
     features: ['12m Folding Boom', 'Anti-Drift Nozzles', '400L Poly Tank'],
@@ -315,8 +302,7 @@ export const EQUIPMENT_LIST: EquipmentItem[] = [
     owner: 'Nagaraj B.',
     ownerVillage: 'Pandavapura',
     status: 'Available',
-    image:
-      'https://lh3.googleusercontent.com/aida/ALJJyrD3C8fg59sfpUoUweq3jT-Ma_hV-PlIyiORo4wqwtIx5NmA9-qP5Esc3r8Z1G6U49mfgMkLH6ue4IMFUlL-4AAyLOLNu_iHVb6wwh8IdPihHlUurcEkTvY5f0qbTYd5LXU6qyFjyntiXILEYJwcu7IA_P4ADCOnbOYzEGsrNbWpikHkCWBwzG7K6bj9Mzgp8JzJLLVYwkQ2ck7VuMkP7TVgXNbp9Rf1l0z2uAzFLPjCSWiUx4Hzwz1AfsVl1g',
+    image: '/images/combine-harvester.jpg',
     description:
       'High-output multi-crop thresher with dual blower cleaning for paddy, ragi, maize, and pulses.',
     features: ['2.5 Ton/hr Output', 'Dual Blower Clean', 'Low Breakage'],

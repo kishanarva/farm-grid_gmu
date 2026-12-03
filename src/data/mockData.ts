@@ -102,7 +102,7 @@ export const EQUIPMENT_LIST: EquipmentItem[] = [
     owner: 'Rajesh Patel',
     ownerVillage: 'Mandya North',
     status: 'Available',
-    image: '/images/mahindra-tractor.jpg',
+    image: '/images/mahindra-tractor.jpg?v=2',
     description:
       'High-torque 4-cylinder tractor ideal for heavy ploughing, rotavation, and haulage across wet paddy and sugarcane fields.',
     features: ['GPS Tracked', 'Operator Included', 'Dual Clutch PTO', 'Fuel Efficient'],
@@ -122,7 +122,7 @@ export const EQUIPMENT_LIST: EquipmentItem[] = [
     owner: 'Mahesh Gowda',
     ownerVillage: 'Srirangapatna',
     status: 'Available',
-    image: '/images/mahindra-tractor.jpg',
+    image: '/images/swaraj-tractor.jpg?v=2',
     description:
       'Reliable mid-range utility tractor with multispeed PTO, suited for seed drilling, spraying, and medium tilling.',
     features: ['Standby Certified', 'Power Steering', 'Operator Included', 'Oil Immersed Brakes'],
@@ -142,7 +142,7 @@ export const EQUIPMENT_LIST: EquipmentItem[] = [
     owner: 'Vikram Rao',
     ownerVillage: 'Maddur',
     status: 'Available',
-    image: '/images/combine-harvester.jpg',
+    image: '/images/combine-harvester.jpg?v=2',
     description:
       'High-capacity grain combine harvester with low grain loss sensor and rapid unloading auger for paddy and wheat.',
     features: ['14ft Cutter Bar', 'Grain Loss Monitor', 'Trained Operator', 'Night LED Array'],
@@ -162,7 +162,7 @@ export const EQUIPMENT_LIST: EquipmentItem[] = [
     owner: 'Kiran Reddy',
     ownerVillage: 'Pandavapura',
     status: 'Available',
-    image: '/images/rotavator-tiller.jpg',
+    image: '/images/rotavator-tiller.jpg?v=2',
     description:
       'Heavy-duty 42-blade L-type rotavator for fine seedbed preparation and residue incorporation.',
     features: ['42 Boron Blades', 'Multi-Speed Gearbox', 'Adjustable Depth Skid'],
@@ -182,7 +182,7 @@ export const EQUIPMENT_LIST: EquipmentItem[] = [
     owner: 'Anand Verma',
     ownerVillage: 'Mandya South',
     status: 'Booked Today',
-    image: '/farm-bg.jpg?v=5',
+    image: '/images/john-deere-5310.jpg?v=2',
     description:
       'Turbocharged 55 HP tractor with 4WD option and high hydraulic lift capacity for demanding field operations.',
     features: ['4WD Traction', '2000 kg Lift', 'Operator Included', 'Live Telemetry'],
@@ -202,7 +202,7 @@ export const EQUIPMENT_LIST: EquipmentItem[] = [
     owner: 'Basavaiah S.',
     ownerVillage: 'Malavalli',
     status: 'Available',
-    image: '/images/rotavator-tiller.jpg',
+    image: '/images/rotavator-tiller.jpg?v=2',
     description:
       'Tractor + heavy rotary tiller combo for single-pass deep soil pulverization.',
     features: ['Single-Pass Prep', 'Combo Rate', 'Operator Included'],
@@ -222,7 +222,7 @@ export const EQUIPMENT_LIST: EquipmentItem[] = [
     owner: 'Mohan Rao',
     ownerVillage: 'Nagamangala',
     status: 'Available',
-    image: '/images/power-tiller.jpg',
+    image: '/images/power-tiller.jpg?v=2',
     description:
       'Compact walk-behind power tiller ideal for inter-cultivation, orchard rows, and small terraced plots.',
     features: ['Compact Footprint', 'Low Fuel Burn', 'Easy Maneuver'],
@@ -242,7 +242,7 @@ export const EQUIPMENT_LIST: EquipmentItem[] = [
     owner: 'Praveen K.',
     ownerVillage: 'Mandya Central',
     status: 'Available',
-    image: '/images/seed-drill-cultivator.jpg',
+    image: '/images/seed-drill.jpg?v=2',
     description:
       'Precision 9-row zero-till seed & fertilizer drill with uniform depth control.',
     features: ['9-Row Precision', 'Fertilizer Hopper', 'Uniform Depth'],
@@ -262,7 +262,7 @@ export const EQUIPMENT_LIST: EquipmentItem[] = [
     owner: 'Harish N.',
     ownerVillage: 'Krishnarajpet',
     status: 'Available',
-    image: '/images/seed-drill-cultivator.jpg',
+    image: '/images/cultivator.jpg?v=2',
     description:
       'Spring-loaded 9-tyne rigid cultivator for primary & secondary soil loosening.',
     features: ['Spring-Loaded Tynes', 'Quick Hitch', 'Weed Control'],
@@ -282,7 +282,7 @@ export const EQUIPMENT_LIST: EquipmentItem[] = [
     owner: 'Deepak S.',
     ownerVillage: 'Maddur',
     status: 'Available',
-    image: '/images/seed-drill-cultivator.jpg',
+    image: '/images/boom-sprayer.jpg?v=2',
     description:
       'Tractor-mounted 400L hydraulic boom sprayer with anti-drift nozzles for uniform crop protection.',
     features: ['12m Folding Boom', 'Anti-Drift Nozzles', '400L Poly Tank'],
@@ -302,7 +302,7 @@ export const EQUIPMENT_LIST: EquipmentItem[] = [
     owner: 'Nagaraj B.',
     ownerVillage: 'Pandavapura',
     status: 'Available',
-    image: '/images/combine-harvester.jpg',
+    image: '/images/combine-harvester.jpg?v=2',
     description:
       'High-output multi-crop thresher with dual blower cleaning for paddy, ragi, maize, and pulses.',
     features: ['2.5 Ton/hr Output', 'Dual Blower Clean', 'Low Breakage'],

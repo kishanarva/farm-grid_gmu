@@ -12,7 +12,6 @@ import {
   getSharedEquipment,
   getSyncedWeather,
   RoleProfile,
-  setLoggedInFarmer,
 } from '../utils/session';
 
 const FARMER_PROFILES = {
@@ -61,48 +60,30 @@ export const FarmerDashboardPage: React.FC = () => {
   const activeCount = farmerBookings.filter((b) => b.status !== 'Completed').length;
   const profile = FARMER_PROFILES[selectedFarmer];
 
-  const handleSwitchFarmer = (name: string) => {
-    setLoggedInFarmer(name);
-    setLoggedInName(name);
-  };
-
   return (
     <DashboardLayout
       title={t('tabDashboard')}
       headerRight={
-        <div className="flex items-center gap-3">
-          <select
-            aria-label="Logged-in farmer"
-            value={loggedInName}
-            onChange={(e) => handleSwitchFarmer(e.target.value)}
-            className="rounded-full bg-light-surface-container-low border border-light-outline-variant/60 px-3 py-1.5 font-label text-label-md text-light-on-surface"
-          >
-            <option value="Ramesh Gowda">Ramesh Gowda</option>
-            <option value="Farmer Ravi">Farmer Ravi</option>
-            <option value="Lakshmi Devi">Lakshmi Devi</option>
-            <option value="Suresh Kulkarni">Suresh Kulkarni</option>
-          </select>
-          <button
-            type="button"
-            onClick={() => setEditProfileOpen(true)}
-            className="flex items-center gap-2 pl-1.5 pr-3.5 py-1 rounded-full bg-light-surface-container-low border border-[#E5EAE5] hover:border-[#16834B] transition-colors"
-            title="Edit Farmer Profile"
-          >
-            <span className="w-8 h-8 rounded-full bg-[#E9F5EA] text-[#075C35] font-bold text-[12px] flex items-center justify-center overflow-hidden shrink-0">
-              {farmerProfile.avatar ? (
-                <img
-                  src={farmerProfile.avatar}
-                  alt={firstName}
-                  className="w-full h-full object-cover"
-                />
-              ) : (
-                firstName.slice(0, 2).toUpperCase()
-              )}
-            </span>
-            <span className="font-label text-label-md text-light-on-surface">{firstName}</span>
-            <span className="material-symbols-outlined text-[15px] text-[#718078]">edit</span>
-          </button>
-        </div>
+        <button
+          type="button"
+          onClick={() => setEditProfileOpen(true)}
+          className="flex items-center gap-2 pl-1.5 pr-3.5 py-1 rounded-full bg-light-surface-container-low border border-[#E5EAE5] hover:border-[#16834B] transition-colors"
+          title="Edit Farmer Profile"
+        >
+          <span className="w-8 h-8 rounded-full bg-[#E9F5EA] text-[#075C35] font-bold text-[12px] flex items-center justify-center overflow-hidden shrink-0">
+            {farmerProfile.avatar ? (
+              <img
+                src={farmerProfile.avatar}
+                alt={firstName}
+                className="w-full h-full object-cover"
+              />
+            ) : (
+              firstName.slice(0, 2).toUpperCase()
+            )}
+          </span>
+          <span className="font-label text-label-md text-light-on-surface">{firstName}</span>
+          <span className="material-symbols-outlined text-[15px] text-[#718078]">edit</span>
+        </button>
       }
     >
       {/* Welcome Banner & 4 KPI Cards */}

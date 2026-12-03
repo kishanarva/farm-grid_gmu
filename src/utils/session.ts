@@ -16,13 +16,15 @@ const BOOKINGS_KEY = 'farmgrid_farmer_bookings';
 export function resolveFastImage(url: string | undefined, nameHint = ''): string {
   if (url && !url.includes('lh3.googleusercontent.com')) return url;
   const n = nameHint.toLowerCase();
-  if (n.includes('harvester') || n.includes('thresher')) return '/images/combine-harvester.jpg';
-  if (n.includes('power') && n.includes('tiller')) return '/images/power-tiller.jpg';
-  if (n.includes('rotavator') || n.includes('tiller')) return '/images/rotavator-tiller.jpg';
-  if (n.includes('seed') || n.includes('cultivator') || n.includes('sprayer'))
-    return '/images/seed-drill-cultivator.jpg';
-  if (n.includes('john deere')) return '/farm-bg.jpg?v=5';
-  return '/images/mahindra-tractor.jpg';
+  if (n.includes('swaraj')) return '/images/swaraj-tractor.jpg?v=2';
+  if (n.includes('john deere')) return '/images/john-deere-5310.jpg?v=2';
+  if (n.includes('harvester') || n.includes('thresher')) return '/images/combine-harvester.jpg?v=2';
+  if (n.includes('power') && n.includes('tiller')) return '/images/power-tiller.jpg?v=2';
+  if (n.includes('rotavator') || n.includes('tiller')) return '/images/rotavator-tiller.jpg?v=2';
+  if (n.includes('seed')) return '/images/seed-drill.jpg?v=2';
+  if (n.includes('cultivator')) return '/images/cultivator.jpg?v=2';
+  if (n.includes('sprayer')) return '/images/boom-sprayer.jpg?v=2';
+  return '/images/mahindra-tractor.jpg?v=2';
 }
 
 const DEFAULT_BOOKINGS: FarmerBooking[] = [
@@ -30,7 +32,7 @@ const DEFAULT_BOOKINGS: FarmerBooking[] = [
     id: 'bk-1',
     farmerName: 'Ramesh Gowda',
     equipmentName: 'Mahindra 575 DI Tractor',
-    image: '/images/mahindra-tractor.jpg',
+    image: '/images/mahindra-tractor.jpg?v=2',
     dateLabel: 'Jun 16, 2026 · 9:00 AM',
     status: 'Confirmed',
   },
@@ -38,7 +40,7 @@ const DEFAULT_BOOKINGS: FarmerBooking[] = [
     id: 'bk-2',
     farmerName: 'Ramesh Gowda',
     equipmentName: 'Swaraj 744 FE Tractor',
-    image: '/images/mahindra-tractor.jpg',
+    image: '/images/swaraj-tractor.jpg?v=2',
     dateLabel: 'Jun 17, 2026 · 6:00 AM',
     status: 'Pending',
   },
@@ -46,7 +48,7 @@ const DEFAULT_BOOKINGS: FarmerBooking[] = [
     id: 'bk-3',
     farmerName: 'Ramesh Gowda',
     equipmentName: 'Combine Harvester X9',
-    image: '/images/combine-harvester.jpg',
+    image: '/images/combine-harvester.jpg?v=2',
     dateLabel: 'Jun 18, 2026 · 9:00 AM',
     status: 'Confirmed',
   },
@@ -54,7 +56,7 @@ const DEFAULT_BOOKINGS: FarmerBooking[] = [
     id: 'bk-4',
     farmerName: 'Farmer Ravi',
     equipmentName: 'Combine Harvester X9',
-    image: '/images/combine-harvester.jpg',
+    image: '/images/combine-harvester.jpg?v=2',
     dateLabel: 'Dec 03, 2026 · 10:00 AM',
     status: 'Confirmed',
   },

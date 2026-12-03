@@ -1,18 +1,70 @@
-import React from 'react';
+import React, { useState } from 'react';
 import { Link } from 'react-router-dom';
 import { DashboardLayout } from '../components/DashboardLayout';
+import { EQUIPMENT_LIST } from '../data/mockData';
+import { getLatestRequestXAI, getSyncedWeather } from '../utils/session';
 
 export const AIInsightsPage: React.FC = () => {
+  const [weather] = useState(() => getSyncedWeather());
+  const [latestRequest] = useState(() => getLatestRequestXAI());
+
+  const chosenEquipment = latestRequest?.machinery || 'Tractor';
+  const keyword = chosenEquipment.toLowerCase().split(' ')[0];
+  const matchingAvailable = EQUIPMENT_LIST.filter(
+    (eq) =>
+      eq.status === 'Available' &&
+      (eq.categoryLabel.toLowerCase().includes(keyword) ||
+        eq.name.toLowerCase().includes(keyword))
+  ).length;
+
+  const forecastDays = [
+    {
+      day: 'Today',
+      weather: `${weather.tempC}°C · ${weather.condition}`,
+      demand: weather.rainProb >= 60 ? 'Critical' : 'High',
+      pct: weather.rainProb >= 60 ? 95 : 80,
+    },
+    {
+      day: 'Tomorrow',
+      weather: `${Math.max(18, weather.tempC - 1)}°C · ${weather.rainProb >= 50 ? 'Light Rain' : weather.condition}`,
+      demand: weather.rainProb >= 50 ? 'Critical' : 'High',
+      pct: weather.rainProb >= 50 ? 92 : 76,
+    },
+    {
+      day: 'Day 3',
+      weather: `${Math.max(17, weather.tempC - 2)}°C · ${weather.rainProb >= 60 ? 'Heavy Rain' : 'Partly Cloudy'}`,
+      demand: weather.rainProb >= 60 ? 'Paused' : 'Moderate',
+      pct: weather.rainProb >= 60 ? 40 : 65,
+    },
+    {
+      day: 'Day 4',
+      weather: `${weather.tempC}°C · Clear`,
+      demand: 'Peak',
+      pct: 90,
+    },
+    {
+      day: 'Day 5',
+      weather: `${weather.tempC + 1}°C · Sunny`,
+      demand: 'High',
+      pct: 78,
+    },
+  ];
+
   return (
     <DashboardLayout
       title="AI Insights & Weather Intelligence"
       headerRight={
-        <Link
-          to="/priority-queue"
-          className="px-4 py-2 rounded-full bg-light-primary text-light-on-primary font-label text-label-md"
-        >
-          View Priority Queue
-        </Link>
+        <div className="flex items-center gap-2">
+          <span className="hidden sm:inline-block px-3 py-1.5 rounded-full bg-success-container text-on-success-container font-label text-label-sm">
+            {weather.cityLabel}
+          </span>
+          <Link
+            to="/priority-queue"
+            className="px-4 py-2 rounded-full bg-light-primary text-light-on-primary font-label text-label-md"
+          >
+            View Priority Queue
+          </Link>
+        </div>
       }
     >
       <section className="grid grid-cols-1 md:grid-cols-3 gap-4">
@@ -20,10 +72,12 @@ export const AIInsightsPage: React.FC = () => {
           <span className="w-10 h-10 rounded-lg bg-accent-container text-on-accent-container flex items-center justify-center">
             <span className="material-symbols-outlined icon-filled">rainy</span>
           </span>
-          <h2 className="font-title text-title-md text-light-on-surface">48-Hour Rain Alert</h2>
+          <h2 className="font-title text-title-md text-light-on-surface">
+            48-Hour Rain Alert — {weather.cityLabel}
+          </h2>
           <p className="text-body-md text-light-on-surface-variant">
-            82% probability of heavy showers in Mandya North. Combine harvesters have been
-            prioritized for mature paddy plots.
+            {weather.rainProb}% probability of rain in {weather.cityLabel} ({weather.tempC}°C,{' '}
+            {weather.condition}). {weather.decision}
           </p>
         </article>
 
@@ -31,10 +85,15 @@ export const AIInsightsPage: React.FC = () => {
           <span className="w-10 h-10 rounded-lg bg-success-container text-on-success-container flex items-center justify-center">
             <span className="material-symbols-outlined icon-filled">bolt</span>
           </span>
-          <h2 className="font-title text-title-md text-light-on-surface">Fleet Utilization: 88%</h2>
+          <h2 className="font-title text-title-md text-light-on-surface">
+            {latestRequest
+              ? `Priority Score: ${latestRequest.score}/100 (Rank #${latestRequest.rank})`
+              : 'Fleet Utilization: 88%'}
+          </h2>
           <p className="text-body-md text-light-on-surface-variant">
-            Smart batching reduced deadhead tractor transit distance by 23% across 14 villages this
-            week.
+            {latestRequest
+              ? `Active request for ${latestRequest.farmer}: ${latestRequest.machinery} (${latestRequest.cropStage}).`
+              : `Submit a request in Request Resource to see live AI insights for your chosen equipment.`}
           </p>
         </article>
 
@@ -42,26 +101,30 @@ export const AIInsightsPage: React.FC = () => {
           <span className="w-10 h-10 rounded-lg bg-success-container text-on-success-container flex items-center justify-center">
             <span className="material-symbols-outlined icon-filled">shield</span>
           </span>
-          <h2 className="font-title text-title-md text-light-on-surface">Standby Readiness</h2>
+          <h2 className="font-title text-title-md text-light-on-surface">
+            Standby Readiness ({chosenEquipment})
+          </h2>
           <p className="text-body-md text-light-on-surface-variant">
-            3 standby tractors are positioned within 7 km of high-demand clusters for instant
-            schedule healing.
+            {matchingAvailable} matching {chosenEquipment} units available nearby for{' '}
+            {weather.cityLabel}, with instant schedule healing enabled.
           </p>
         </article>
       </section>
 
       <section className="rounded-xl bg-light-surface-container-lowest border border-light-outline-variant/60 p-6 flex flex-col gap-4">
-        <h2 className="font-title text-title-lg text-light-on-surface">
-          Regional Demand Forecast (Next 5 Days)
-        </h2>
+        <div className="flex flex-wrap items-center justify-between gap-2">
+          <h2 className="font-title text-title-lg text-light-on-surface">
+            Regional Demand Forecast (Next 5 Days) — {weather.cityLabel}
+          </h2>
+          <Link
+            to="/request-resource"
+            className="text-label-md font-label text-light-primary hover:underline"
+          >
+            Update in Request Resource →
+          </Link>
+        </div>
         <div className="grid grid-cols-1 sm:grid-cols-5 gap-3">
-          {[
-            { day: 'Tue', weather: '28°C · Cloudy', demand: 'High', pct: 85 },
-            { day: 'Wed', weather: '25°C · Light Rain', demand: 'Critical', pct: 95 },
-            { day: 'Thu', weather: '23°C · Heavy Rain', demand: 'Paused', pct: 40 },
-            { day: 'Fri', weather: '27°C · Clear', demand: 'Peak', pct: 92 },
-            { day: 'Sat', weather: '29°C · Sunny', demand: 'High', pct: 78 },
-          ].map((d) => (
+          {forecastDays.map((d) => (
             <div
               key={d.day}
               className="p-4 rounded-xl bg-light-surface-container-low flex flex-col gap-2"
@@ -81,4 +144,3 @@ export const AIInsightsPage: React.FC = () => {
     </DashboardLayout>
   );
 };
-

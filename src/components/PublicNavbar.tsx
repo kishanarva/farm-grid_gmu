@@ -3,17 +3,37 @@ import { Link, useLocation, useNavigate } from 'react-router-dom';
 import { useLanguage } from '../i18n/LanguageContext';
 import { LanguageSwitcher } from './LanguageSwitcher';
 
+const PUBLIC_NAV_ITEMS = [
+  { id: 'home', hash: '', key: 'navHome' },
+  { id: 'key-features', hash: '#key-features', label: 'Key Features' },
+  { id: 'equipment', hash: '#equipment', key: 'navEquipment' },
+  { id: 'farmer-portal', hash: '#farmer-portal', key: 'navFarmerPortal' },
+  { id: 'priority-queue', hash: '#priority-queue', key: 'navPriorityQueue' },
+  { id: 'voice-ai', hash: '#voice-ai', key: 'navVoiceAI' },
+];
+
 export const PublicNavbar: React.FC<{ transparent?: boolean }> = ({ transparent = false }) => {
   const location = useLocation();
   const navigate = useNavigate();
   const { t } = useLanguage();
 
-  const handleKeyFeaturesClick = (e: React.MouseEvent<HTMLAnchorElement>) => {
+  const handleNavClick = (e: React.MouseEvent<HTMLAnchorElement>, hash: string) => {
     e.preventDefault();
+    if (!hash) {
+      if (location.pathname === '/') {
+        navigate('/');
+        window.scrollTo({ top: 0, behavior: 'smooth' });
+      } else {
+        navigate('/');
+      }
+      return;
+    }
+
     if (location.pathname === '/') {
+      navigate(`/${hash}`);
       document.getElementById('key-features')?.scrollIntoView({ behavior: 'smooth' });
     } else {
-      navigate('/#key-features');
+      navigate(`/${hash}`);
     }
   };
 
@@ -26,6 +46,13 @@ export const PublicNavbar: React.FC<{ transparent?: boolean }> = ({ transparent 
       <div className="w-full px-6 md:px-10 h-16 flex items-center justify-between gap-6">
         <Link
           to="/"
+          onClick={(e) => {
+            if (location.pathname === '/') {
+              e.preventDefault();
+              navigate('/');
+              window.scrollTo({ top: 0, behavior: 'smooth' });
+            }
+          }}
           className="flex items-center gap-2 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[#075C35] rounded-md"
         >
           <span className="inline-flex items-center justify-center w-7 h-7 rounded-lg text-[#2FB344]">
@@ -39,55 +66,24 @@ export const PublicNavbar: React.FC<{ transparent?: boolean }> = ({ transparent 
         </Link>
 
         <nav aria-label="Primary navigation" className="hidden lg:flex items-center gap-7">
-          <Link
-            to="/"
-            className={`py-1 font-label text-[0.84rem] font-semibold transition-colors ${
-              location.pathname === '/' && location.hash !== '#key-features'
-                ? 'text-[#075C35]'
-                : 'text-[#718078] hover:text-[#075C35]'
-            }`}
-          >
-            {t('navHome')}
-          </Link>
-          <a
-            href="/#key-features"
-            onClick={handleKeyFeaturesClick}
-            className={`py-1 font-label text-[0.84rem] font-semibold transition-colors ${
-              location.hash === '#key-features'
-                ? 'text-[#075C35]'
-                : 'text-[#718078] hover:text-[#075C35]'
-            }`}
-          >
-            Key Features
-          </a>
-          <Link
-            to="/equipment"
-            className={`py-1 font-label text-[0.84rem] font-semibold transition-colors ${
-              location.pathname === '/equipment'
-                ? 'text-[#075C35]'
-                : 'text-[#718078] hover:text-[#075C35]'
-            }`}
-          >
-            {t('navEquipment')}
-          </Link>
-          <Link
-            to="/farmer-dashboard"
-            className="py-1 text-[#718078] hover:text-[#075C35] font-label text-[0.84rem] font-semibold transition-colors"
-          >
-            {t('navFarmerPortal')}
-          </Link>
-          <Link
-            to="/priority-queue"
-            className="py-1 text-[#718078] hover:text-[#075C35] font-label text-[0.84rem] font-semibold transition-colors"
-          >
-            {t('navPriorityQueue')}
-          </Link>
-          <Link
-            to="/voice-assistant"
-            className="py-1 text-[#718078] hover:text-[#075C35] font-label text-[0.84rem] font-semibold transition-colors"
-          >
-            {t('navVoiceAI')}
-          </Link>
+          {PUBLIC_NAV_ITEMS.map((item) => {
+            const isActive =
+              location.pathname === '/' &&
+              (item.hash ? location.hash === item.hash : !location.hash);
+            const label = item.key ? t(item.key) : item.label || '';
+            return (
+              <a
+                key={item.id}
+                href={`/${item.hash}`}
+                onClick={(e) => handleNavClick(e, item.hash)}
+                className={`py-1 font-label text-[0.84rem] font-semibold transition-colors ${
+                  isActive ? 'text-[#075C35]' : 'text-[#718078] hover:text-[#075C35]'
+                }`}
+              >
+                {label}
+              </a>
+            );
+          })}
         </nav>
 
         <div className="flex items-center gap-2.5">

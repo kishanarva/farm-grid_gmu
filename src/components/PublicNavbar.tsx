@@ -1,4 +1,4 @@
-import React from 'react';
+import React, { useEffect, useState } from 'react';
 import { Link, useLocation, useNavigate } from 'react-router-dom';
 import { useLanguage } from '../i18n/LanguageContext';
 import { LanguageSwitcher } from './LanguageSwitcher';
@@ -16,9 +16,38 @@ export const PublicNavbar: React.FC<{ transparent?: boolean }> = ({ transparent 
   const location = useLocation();
   const navigate = useNavigate();
   const { t } = useLanguage();
+  const [activeSection, setActiveSection] = useState<string>('home');
 
-  const handleNavClick = (e: React.MouseEvent<HTMLAnchorElement>, hash: string) => {
+  useEffect(() => {
+    if (location.pathname !== '/') return;
+
+    const hashId = location.hash.replace(/^#/, '');
+    if (hashId && PUBLIC_NAV_ITEMS.some((item) => item.id === hashId)) {
+      setActiveSection(hashId);
+    } else if (!location.hash) {
+      setActiveSection('home');
+    }
+
+    const updateActiveFromScroll = () => {
+      const scrollMarker = window.scrollY + 140;
+      let current = 'home';
+      for (const item of PUBLIC_NAV_ITEMS) {
+        if (item.id === 'home') continue;
+        const el = document.getElementById(item.id);
+        if (el && el.offsetTop <= scrollMarker) {
+          current = item.id;
+        }
+      }
+      setActiveSection(current);
+    };
+
+    window.addEventListener('scroll', updateActiveFromScroll, { passive: true });
+    return () => window.removeEventListener('scroll', updateActiveFromScroll);
+  }, [location.pathname, location.hash]);
+
+  const handleNavClick = (e: React.MouseEvent<HTMLAnchorElement>, id: string, hash: string) => {
     e.preventDefault();
+    setActiveSection(id);
     if (!hash) {
       if (location.pathname === '/') {
         navigate('/');
@@ -40,21 +69,22 @@ export const PublicNavbar: React.FC<{ transparent?: boolean }> = ({ transparent 
 
   return (
     <header
-      className={`sticky top-0 z-30 transition-colors ${
-        transparent ? 'bg-[#F2F3ED]' : 'glass-topbar'
+      className={`sticky top-0 z-30 border-b border-[#E5EAE5]/80 transition-colors ${
+        transparent ? 'bg-[#F2F3ED]/95 backdrop-blur-md' : 'glass-topbar'
       }`}
     >
-      <div className="w-full px-6 md:px-10 h-16 flex items-center justify-between gap-6">
+      <div className="w-full px-4 md:px-10 h-16 flex items-center justify-between gap-4 lg:gap-6">
         <Link
           to="/"
           onClick={(e) => {
             if (location.pathname === '/') {
               e.preventDefault();
+              setActiveSection('home');
               navigate('/');
               window.scrollTo({ top: 0, behavior: 'smooth' });
             }
           }}
-          className="flex items-center gap-2 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[#075C35] rounded-md"
+          className="flex items-center gap-2 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[#075C35] rounded-md shrink-0"
         >
           <span className="inline-flex items-center justify-center w-7 h-7 rounded-lg text-[#2FB344]">
             <span className="material-symbols-outlined icon-filled text-[22px]" aria-hidden="true">
@@ -66,19 +96,22 @@ export const PublicNavbar: React.FC<{ transparent?: boolean }> = ({ transparent 
           </span>
         </Link>
 
-        <nav aria-label="Primary navigation" className="hidden lg:flex items-center gap-7">
+        <nav
+          aria-label="Primary navigation"
+          className="hidden md:flex items-center gap-2 lg:gap-4"
+        >
           {PUBLIC_NAV_ITEMS.map((item) => {
-            const isActive =
-              location.pathname === '/' &&
-              (item.hash ? location.hash === item.hash : !location.hash);
+            const isActive = location.pathname === '/' && activeSection === item.id;
             const label = item.key ? t(item.key) : item.label || '';
             return (
               <a
                 key={item.id}
                 href={`/${item.hash}`}
-                onClick={(e) => handleNavClick(e, item.hash)}
-                className={`py-1 font-label text-[0.84rem] font-semibold transition-colors ${
-                  isActive ? 'text-[#075C35]' : 'text-[#718078] hover:text-[#075C35]'
+                onClick={(e) => handleNavClick(e, item.id, item.hash)}
+                className={`px-3 py-1.5 rounded-full font-label text-[0.82rem] lg:text-[0.84rem] font-semibold whitespace-nowrap transition-all ${
+                  isActive
+                    ? 'bg-[#E9F5EA] text-[#075C35] border border-[#C9E4CC] shadow-sm'
+                    : 'text-[#718078] hover:text-[#075C35] hover:bg-[#FFFFFF]/70 border border-transparent'
                 }`}
               >
                 {label}
@@ -105,6 +138,31 @@ export const PublicNavbar: React.FC<{ transparent?: boolean }> = ({ transparent 
           </Link>
         </div>
       </div>
+
+      {/* Responsive tab bar on narrow viewports so upside feature tabs stay visible */}
+      <nav
+        aria-label="Mobile section navigation"
+        className="flex md:hidden items-center gap-1.5 px-4 pb-2.5 overflow-x-auto"
+      >
+        {PUBLIC_NAV_ITEMS.map((item) => {
+          const isActive = location.pathname === '/' && activeSection === item.id;
+          const label = item.key ? t(item.key) : item.label || '';
+          return (
+            <a
+              key={item.id}
+              href={`/${item.hash}`}
+              onClick={(e) => handleNavClick(e, item.id, item.hash)}
+              className={`px-3 py-1 rounded-full font-label text-[0.78rem] font-semibold whitespace-nowrap transition-all ${
+                isActive
+                  ? 'bg-[#E9F5EA] text-[#075C35] border border-[#C9E4CC]'
+                  : 'text-[#718078] bg-[#FFFFFF]/60 border border-[#E5EAE5]'
+              }`}
+            >
+              {label}
+            </a>
+          );
+        })}
+      </nav>
     </header>
   );
 };

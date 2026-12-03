@@ -217,7 +217,10 @@ export const LandingPage: React.FC = () => {
 
       <main className="flex-1 flex flex-col p-0">
         {/* Full-Screen Edge-to-Edge Scenic Hero */}
-        <section className="hero-scenic-bg w-full min-h-[calc(100vh-64px)] flex flex-col items-center justify-between pt-8 md:pt-12 pb-6 px-5 text-center">
+        <section
+          id="home"
+          className="hero-scenic-bg w-full min-h-[calc(100vh-64px)] flex flex-col items-center justify-between pt-8 md:pt-12 pb-6 px-5 text-center"
+        >
           <div className="max-w-3xl mx-auto flex flex-col items-center gap-4 pop-in-3d">
             <span className="inline-flex items-center px-4 py-1.5 rounded-full bg-[#FFFFFF]/90 text-[#17251C] border border-[#E5EAE5] font-label text-[0.76rem] font-semibold shadow-sm">
               {t('heroBadge')}
@@ -282,10 +285,10 @@ export const LandingPage: React.FC = () => {
               <div className="max-w-6xl mx-auto w-full flex flex-col gap-8">
                 <div className="flex flex-col md:flex-row md:items-end justify-between gap-4">
                   <div className="flex flex-col gap-2">
-                    <span className="inline-flex items-center gap-2 w-fit px-3.5 py-1 rounded-full bg-[#E9F5EA] text-[#075C35] font-label text-[12px] font-bold tracking-wide">
+                    <span className="inline-flex items-center gap-2 w-fit px-3.5 py-1 rounded-full bg-[#E9F5EA] text-[#075C35] font-label text-[12px] font-bold tracking-wide uppercase">
                       <span className="material-symbols-outlined text-[16px]">{section.icon}</span>
                       <span>
-                        0{sectionIdx + 1} · {section.badge}
+                        0{sectionIdx + 1} · {section.tabLabel} — {section.badge}
                       </span>
                     </span>
                     <h2 className="font-display text-[28px] md:text-[38px] font-bold tracking-[-0.025em] text-[#17251C]">

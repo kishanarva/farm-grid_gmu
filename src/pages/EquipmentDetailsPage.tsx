@@ -151,10 +151,15 @@ export const EquipmentDetailsPage: React.FC<{ inDashboard?: boolean }> = ({
 
             <button
               type="button"
+              disabled={item.status !== 'Available'}
               onClick={handleConfirmBooking}
-              className="w-full py-3.5 rounded-full bg-light-primary text-light-on-primary font-label text-label-lg hover:bg-light-primary-container transition-colors"
+              className="w-full py-3.5 rounded-full bg-light-primary text-light-on-primary font-label text-label-lg hover:bg-light-primary-container transition-colors disabled:opacity-50 disabled:cursor-not-allowed"
             >
-              {booked ? 'Booking Confirmed ✓' : 'Confirm Smart Booking'}
+              {item.status !== 'Available'
+                ? `Unavailable (${item.status})`
+                : booked
+                ? 'Booking Confirmed ✓'
+                : 'Confirm Smart Booking'}
             </button>
 
             {booked && (

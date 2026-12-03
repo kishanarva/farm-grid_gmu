@@ -72,3 +72,4 @@ create policy "Allow public read/write bookings" on public.bookings
 drop policy if exists "Allow public read/write app_state" on public.app_state;
 create policy "Allow public read/write app_state" on public.app_state
   for all using (true) with check (true);
+

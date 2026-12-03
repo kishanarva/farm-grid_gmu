@@ -1,5 +1,6 @@
-import React, { useState } from 'react';
+import React, { useEffect, useState } from 'react';
 import { getRoleProfile, RoleProfile, saveRoleProfile } from '../utils/session';
+import { supabase } from '../lib/supabase';
 
 interface ProfileEditModalProps {
   role: 'farmer' | 'owner' | 'admin';
@@ -25,6 +26,34 @@ export const ProfileEditModal: React.FC<ProfileEditModalProps> = ({
   onSaved,
 }) => {
   const [form, setForm] = useState<RoleProfile>(() => getRoleProfile(role));
+  const [saving, setSaving] = useState(false);
+
+  useEffect(() => {
+    let active = true;
+    (async () => {
+      const { data: authData } = await supabase.auth.getUser();
+      if (!authData.user || !active) return;
+      const { data } = await supabase
+        .from('user_profiles')
+        .select('full_name, age, phone, email, location, business_name, primary_crop, avatar_url')
+        .eq('id', authData.user.id)
+        .maybeSingle();
+      if (data && active) {
+        setForm({
+          name: data.full_name || '',
+          age: data.age || 35,
+          phone: data.phone || '',
+          email: data.email || authData.user.email || '',
+          location: data.location || '',
+          extra: data.business_name || data.primary_crop || '',
+          avatar: data.avatar_url || '',
+        });
+      }
+    })();
+    return () => {
+      active = false;
+    };
+  }, []);
 
   const handlePhotoUpload = (e: React.ChangeEvent<HTMLInputElement>) => {
     const file = e.target.files?.[0];
@@ -38,11 +67,32 @@ export const ProfileEditModal: React.FC<ProfileEditModalProps> = ({
     reader.readAsDataURL(file);
   };
 
-  const handleSubmit = (e: React.FormEvent) => {
+  const handleSubmit = async (e: React.FormEvent) => {
     e.preventDefault();
-    saveRoleProfile(role, form);
-    onSaved(form);
-    onClose();
+    setSaving(true);
+    try {
+      saveRoleProfile(role, form);
+      const { data: authData } = await supabase.auth.getUser();
+      if (authData.user) {
+        const updatePayload: Record<string, unknown> = {
+          full_name: form.name.trim(),
+          age: form.age,
+          phone: form.phone.trim(),
+          location: form.location.trim(),
+          avatar_url: form.avatar,
+        };
+        if (role === 'owner') {
+          updatePayload.business_name = form.extra.trim();
+        } else if (role === 'farmer') {
+          updatePayload.primary_crop = form.extra.trim();
+        }
+        await supabase.from('user_profiles').update(updatePayload).eq('id', authData.user.id);
+      }
+      onSaved(form);
+      onClose();
+    } finally {
+      setSaving(false);
+    }
   };
 
   const initials = form.name
@@ -186,9 +236,10 @@ export const ProfileEditModal: React.FC<ProfileEditModalProps> = ({
             </button>
             <button
               type="submit"
-              className="px-6 py-2.5 rounded-full bg-[#075C35] text-white font-label text-[13px] font-semibold hover:bg-[#16834B]"
+              disabled={saving}
+              className="px-6 py-2.5 rounded-full bg-[#075C35] text-white font-label text-[13px] font-semibold hover:bg-[#16834B] disabled:opacity-60"
             >
-              Save Profile
+              {saving ? 'Saving...' : 'Save Profile'}
             </button>
           </div>
         </form>

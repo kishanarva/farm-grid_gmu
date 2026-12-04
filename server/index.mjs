@@ -13,6 +13,7 @@ import adminRouter from './routes/admin.mjs';
 import { createAIProvider } from './ai-chatbot/services/ai/index.js';
 import { createChatRouter } from './ai-chatbot/routes/chat.routes.js';
 import { createVoiceRouter } from './ai-chatbot/routes/voice.routes.js';
+import { createTranslateRouter } from './ai-chatbot/routes/translate.routes.js';
 import { chatRateLimiter, voiceRateLimiter } from './ai-chatbot/middleware/rateLimit.js';
 
 const __dirname = path.dirname(fileURLToPath(import.meta.url));
@@ -47,6 +48,7 @@ app.use('/api/weather', weatherRouter);
 app.use('/api/ai', aiRouter);
 app.use('/api/chat', createChatRouter({ provider: aiProvider, rateLimiter: chatRateLimiter }));
 app.use('/api/voice', createVoiceRouter({ provider: aiProvider, rateLimiter: voiceRateLimiter }));
+app.use('/api/translate', createTranslateRouter({ provider: aiProvider }));
 app.use('/api/voice', voiceRouter);
 app.use('/api/bookings', bookingsRouter);
 app.use('/api/healing', healingRouter);

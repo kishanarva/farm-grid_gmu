@@ -348,4 +348,53 @@ export class GeminiProvider extends AIProvider {
       throw mapGeminiError(error);
     }
   }
+
+  async translateBatch({ texts, targetLang, targetLangName, signal }) {
+    if (!this.isConfigured() && !this.client) {
+      throw new AppError(
+        'Gemini API key is not configured for translation.',
+        { status: 503, code: 'AI_NOT_CONFIGURED' }
+      );
+    }
+    const client = this.getClient();
+
+    const cleanTexts = Array.isArray(texts)
+      ? texts.map((t) => (typeof t === 'string' ? t : String(t ?? ''))).slice(0, 60)
+      : [];
+    if (cleanTexts.length === 0) return [];
+
+    const prompt = [
+      `Translate each UI string in the JSON array below into ${targetLangName || targetLang} (language code: ${targetLang}) using its native script.`,
+      'Rules:',
+      '- Return ONLY a valid JSON array of translated strings of the exact same length and order as the input array.',
+      '- Preserve numbers, percentages (%), temperatures (°C), currency symbols (₹), dates (2026-12-04), clock times (11:00 AM), and booking/invoice IDs (BK-..., INV-...).',
+      '- Translate agricultural terms, equipment descriptions, weather telemetry, priority reasons, and status text naturally for farmers.',
+      '- Keep leading or trailing whitespace only when helpful; do not add markdown or explanations.',
+      `Input JSON array: ${JSON.stringify(cleanTexts)}`,
+    ].join('\n');
+
+    try {
+      const response = await client.models.generateContent({
+        model: this.model,
+        contents: prompt,
+        config: {
+          abortSignal: signal,
+          temperature: 0.1,
+          responseMimeType: 'application/json',
+        },
+      });
+
+      const raw = (response?.text || '').trim();
+      const cleaned = raw.replace(/^```(?:json)?\s*/i, '').replace(/```\s*$/i, '').trim();
+      const parsed = JSON.parse(cleaned);
+      if (Array.isArray(parsed) && parsed.length === cleanTexts.length) {
+        return parsed.map((item, idx) =>
+          typeof item === 'string' && item.trim() ? item : cleanTexts[idx]
+        );
+      }
+      return cleanTexts;
+    } catch (error) {
+      throw mapGeminiError(error);
+    }
+  }
 }

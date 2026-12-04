@@ -23,7 +23,7 @@ export const BookingStatusPage: React.FC = () => {
       headerRight={
         <Link
           to="/priority-queue"
-          className="px-4 py-2 rounded-full bg-light-primary text-light-on-primary font-label text-label-md"
+          className="px-3 sm:px-4 py-1.5 sm:py-2 rounded-full bg-light-primary text-light-on-primary font-label text-[12px] sm:text-label-md whitespace-nowrap"
         >
           View Priority Queue
         </Link>

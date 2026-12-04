@@ -43,7 +43,7 @@ export const WeatherAnalysisPage: React.FC = () => {
     <DashboardLayout
       title="Weather Analysis"
       headerRight={
-        <span className="px-4 py-2 rounded-full bg-success-container text-on-success-container font-label text-label-md">
+        <span className="hidden sm:inline-block px-3.5 py-1.5 rounded-full bg-success-container text-on-success-container font-label text-label-md">
           Live: {weather.cityLabel}
         </span>
       }
@@ -52,18 +52,18 @@ export const WeatherAnalysisPage: React.FC = () => {
         <div className="text-body-md text-light-on-surface-variant">
           Real-time Open-Meteo telemetry{weather.fetchedAt ? ` · Updated ${new Date(weather.fetchedAt).toLocaleTimeString([], { hour: '2-digit', minute: '2-digit' })}` : ''}
         </div>
-        <form onSubmit={handleCitySync} className="flex items-center gap-2">
+        <form onSubmit={handleCitySync} className="flex items-center gap-2 w-full sm:w-auto">
           <input
             type="text"
             value={cityQuery}
             onChange={(e) => setCityQuery(e.target.value)}
             placeholder="Enter city or district..."
-            className="rounded-full border border-light-outline-variant bg-light-surface-container-low px-4 py-1.5 text-body-md focus:outline-none focus:border-light-primary"
+            className="flex-1 sm:w-52 min-w-0 rounded-full border border-light-outline-variant bg-light-surface-container-low px-4 py-1.5 text-body-md focus:outline-none focus:border-light-primary"
           />
           <button
             type="submit"
             disabled={syncing}
-            className="px-4 py-1.5 rounded-full bg-light-primary text-light-on-primary font-label text-label-md hover:bg-light-primary-container disabled:opacity-60"
+            className="px-4 py-1.5 rounded-full bg-light-primary text-light-on-primary font-label text-label-md hover:bg-light-primary-container disabled:opacity-60 shrink-0"
           >
             {syncing ? 'Syncing...' : 'Sync Live'}
           </button>

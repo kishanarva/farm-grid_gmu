@@ -10,7 +10,7 @@ export const VoiceAssistantPage: React.FC = () => {
           apiBaseUrl=""
           enableVoice={true}
           embedded={true}
-          className="!h-[calc(100vh-140px)] min-h-[600px]"
+          className="!h-[calc(100svh-124px)] min-h-[460px] sm:min-h-[600px]"
         />
       </div>
     </DashboardLayout>

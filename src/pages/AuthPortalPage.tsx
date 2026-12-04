@@ -232,25 +232,25 @@ export const AuthPortalPage: React.FC = () => {
           <LanguageSwitcher />
         </div>
 
-        <div className="relative z-10 flex flex-col gap-4 my-12">
-          <h1 className="font-display text-display-md text-light-on-primary text-balance">
+        <div className="relative z-10 flex flex-col gap-3 my-4 lg:my-12">
+          <h1 className="font-display text-[1.5rem] sm:text-display-md text-light-on-primary text-balance">
             Smarter Farming Starts With Shared Resources.
           </h1>
-          <p className="text-body-lg text-light-on-primary/90 max-w-md">
+          <p className="hidden sm:block text-body-lg text-light-on-primary/90 max-w-md">
             Sign in as a Farmer, Equipment Owner, or Regional Administrator to manage machinery
             bookings, AI priority queues, and live field schedules.
           </p>
         </div>
 
-        <div className="relative z-10 flex items-center gap-6 text-label-md text-light-on-primary/90">
+        <div className="relative z-10 hidden sm:flex flex-wrap items-center gap-4 lg:gap-6 text-label-md text-light-on-primary/90">
           <span>Supabase Auth &amp; RBAC</span>
           <span>Verified Owners</span>
           <span>13 Indian Languages</span>
         </div>
       </aside>
 
-      <main className="lg:col-span-7 flex items-center justify-center p-6 md:p-12">
-        <div className="w-full max-w-lg rounded-xl bg-light-surface-container-lowest border border-light-outline-variant/60 shadow-sm p-8 flex flex-col gap-gutter-lg">
+      <main className="lg:col-span-7 flex items-center justify-center p-4 sm:p-6 md:p-12">
+        <div className="w-full max-w-lg rounded-xl bg-light-surface-container-lowest border border-light-outline-variant/60 shadow-sm p-5 sm:p-8 flex flex-col gap-5 sm:gap-gutter-lg">
           <div className="flex items-center gap-2 p-1 rounded-full bg-light-surface-container-low">
             {(
               [

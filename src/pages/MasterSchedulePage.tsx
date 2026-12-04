@@ -43,13 +43,13 @@ export const MasterSchedulePage: React.FC = () => {
     <DashboardLayout
       title="Interactive Master Schedule"
       headerRight={
-        <div className="flex items-center gap-2 p-1 rounded-full bg-light-surface-container-low">
+        <div className="flex items-center gap-1 sm:gap-2 p-1 rounded-full bg-light-surface-container-low">
           {(['Daily', 'Weekly', 'Monthly'] as const).map((m) => (
             <button
               key={m}
               type="button"
               onClick={() => setViewMode(m)}
-              className={`px-4 py-1.5 rounded-full font-label text-label-md transition-colors ${
+              className={`px-2.5 sm:px-4 py-1 sm:py-1.5 rounded-full font-label text-[11px] sm:text-label-md transition-colors ${
                 viewMode === m
                   ? 'bg-light-primary text-light-on-primary'
                   : 'text-light-on-surface-variant'
@@ -84,13 +84,13 @@ export const MasterSchedulePage: React.FC = () => {
           </button>
         </div>
 
-        <div className="flex flex-wrap items-center gap-3">
+        <div className="flex flex-wrap items-center gap-3 w-full sm:w-auto">
           <input
             type="search"
             value={filterText}
             onChange={(e) => setFilterText(e.target.value)}
             placeholder="Filter by farmer or equipment..."
-            className="rounded-full bg-light-surface-container-low border border-light-outline-variant/60 px-4 py-2 text-body-md"
+            className="w-full sm:w-auto rounded-full bg-light-surface-container-low border border-light-outline-variant/60 px-4 py-2 text-body-md"
           />
           <Link
             to="/conflict-detection"

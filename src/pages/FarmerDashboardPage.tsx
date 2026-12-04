@@ -106,7 +106,7 @@ export const FarmerDashboardPage: React.FC = () => {
       }
     >
       {/* Welcome Banner & 4 KPI Cards */}
-      <section className="relative rounded-2xl overflow-hidden bg-light-surface-container-low border border-light-outline-variant/50 p-8">
+      <section className="relative rounded-2xl overflow-hidden bg-light-surface-container-low border border-light-outline-variant/50 p-4 sm:p-6 md:p-8">
         <img
           src={PADDY_BANNER_IMAGE}
           alt=""
@@ -115,19 +115,19 @@ export const FarmerDashboardPage: React.FC = () => {
           }}
           className="absolute inset-0 w-full h-full object-cover opacity-20"
         />
-        <div className="relative z-10 flex flex-col gap-6">
-          <div className="flex flex-wrap items-center justify-between gap-4">
+        <div className="relative z-10 flex flex-col gap-4 sm:gap-6">
+          <div className="flex flex-wrap items-center justify-between gap-3 sm:gap-4">
             <div>
-              <h2 className="font-headline text-display-md-mobile md:text-headline-lg text-light-on-surface">
+              <h2 className="font-headline text-[1.35rem] sm:text-display-md-mobile md:text-headline-lg text-light-on-surface">
                 {t('goodMorning')}, {firstName}!
               </h2>
-              <p className="text-body-lg text-light-on-surface-variant mt-1">
+              <p className="text-body-md sm:text-body-lg text-light-on-surface-variant mt-1">
                 {t('farmTodaySub')}
               </p>
             </div>
             <Link
               to="/request-resource"
-              className="inline-flex items-center gap-2.5 px-7 py-3.5 rounded-full bg-light-primary text-light-on-primary font-label text-label-lg shadow-sm hover:bg-light-primary-container transition-colors"
+              className="w-full sm:w-auto inline-flex items-center justify-center gap-2.5 px-5 sm:px-7 py-3 sm:py-3.5 rounded-full bg-light-primary text-light-on-primary font-label text-label-lg shadow-sm hover:bg-light-primary-container transition-colors"
             >
               <span className="material-symbols-outlined text-[20px]" aria-hidden="true">
                 add_circle
@@ -136,49 +136,49 @@ export const FarmerDashboardPage: React.FC = () => {
             </Link>
           </div>
 
-          <div className="grid grid-cols-2 lg:grid-cols-4 gap-5">
-            <div className="rounded-xl bg-light-surface-container-lowest p-5 shadow-sm border border-light-outline-variant/40 flex items-center gap-4">
-              <span className="w-12 h-12 rounded-xl bg-success-container text-on-success-container flex items-center justify-center shrink-0">
-                <span className="material-symbols-outlined text-[24px]">agriculture</span>
+          <div className="grid grid-cols-2 lg:grid-cols-4 gap-3 sm:gap-5">
+            <div className="rounded-xl bg-light-surface-container-lowest p-3.5 sm:p-5 shadow-sm border border-light-outline-variant/40 flex items-center gap-2.5 sm:gap-4">
+              <span className="w-10 h-10 sm:w-12 sm:h-12 rounded-xl bg-success-container text-on-success-container flex items-center justify-center shrink-0">
+                <span className="material-symbols-outlined text-[20px] sm:text-[24px]">agriculture</span>
               </span>
-              <div>
-                <div className="text-label-md text-light-on-surface-variant">{t('activeBookings')}</div>
-                <div className="font-headline text-headline-lg text-light-on-surface tabular-nums">
+              <div className="min-w-0">
+                <div className="text-[11px] sm:text-label-md text-light-on-surface-variant leading-tight">{t('activeBookings')}</div>
+                <div className="font-headline text-[1.25rem] sm:text-headline-lg text-light-on-surface tabular-nums">
                   {String(activeCount).padStart(2, '0')}
                 </div>
               </div>
             </div>
-            <div className="rounded-xl bg-light-surface-container-lowest p-5 shadow-sm border border-light-outline-variant/40 flex items-center gap-4">
-              <span className="w-12 h-12 rounded-xl bg-accent-container text-on-accent-container flex items-center justify-center shrink-0">
-                <span className="material-symbols-outlined text-[24px]">history</span>
+            <div className="rounded-xl bg-light-surface-container-lowest p-3.5 sm:p-5 shadow-sm border border-light-outline-variant/40 flex items-center gap-2.5 sm:gap-4">
+              <span className="w-10 h-10 sm:w-12 sm:h-12 rounded-xl bg-accent-container text-on-accent-container flex items-center justify-center shrink-0">
+                <span className="material-symbols-outlined text-[20px] sm:text-[24px]">history</span>
               </span>
-              <div>
-                <div className="text-label-md text-light-on-surface-variant">{t('previousBookings')}</div>
-                <div className="font-headline text-headline-lg text-light-on-surface tabular-nums">
+              <div className="min-w-0">
+                <div className="text-[11px] sm:text-label-md text-light-on-surface-variant leading-tight">{t('previousBookings')}</div>
+                <div className="font-headline text-[1.25rem] sm:text-headline-lg text-light-on-surface tabular-nums">
                   {String(previousCount).padStart(2, '0')}
                 </div>
               </div>
             </div>
-            <div className="rounded-xl bg-light-surface-container-lowest p-5 shadow-sm border border-light-outline-variant/40 flex items-center gap-4">
-              <span className="w-12 h-12 rounded-xl bg-success-container text-on-success-container flex items-center justify-center shrink-0">
-                <span className="material-symbols-outlined text-[24px]">task_alt</span>
+            <div className="rounded-xl bg-light-surface-container-lowest p-3.5 sm:p-5 shadow-sm border border-light-outline-variant/40 flex items-center gap-2.5 sm:gap-4">
+              <span className="w-10 h-10 sm:w-12 sm:h-12 rounded-xl bg-success-container text-on-success-container flex items-center justify-center shrink-0">
+                <span className="material-symbols-outlined text-[20px] sm:text-[24px]">task_alt</span>
               </span>
-              <div>
-                <div className="text-label-md text-light-on-surface-variant">{t('completedBookings')}</div>
-                <div className="font-headline text-headline-lg text-light-on-surface tabular-nums">
+              <div className="min-w-0">
+                <div className="text-[11px] sm:text-label-md text-light-on-surface-variant leading-tight">{t('completedBookings')}</div>
+                <div className="font-headline text-[1.25rem] sm:text-headline-lg text-light-on-surface tabular-nums">
                   {String(completedCount).padStart(2, '0')}
                 </div>
               </div>
             </div>
-            <div className="rounded-xl bg-light-surface-container-lowest p-5 shadow-sm border border-light-outline-variant/40 flex items-center gap-4">
-              <span className="w-12 h-12 rounded-xl bg-success-container text-on-success-container flex items-center justify-center shrink-0">
-                <span className="material-symbols-outlined text-[24px]">
+            <div className="rounded-xl bg-light-surface-container-lowest p-3.5 sm:p-5 shadow-sm border border-light-outline-variant/40 flex items-center gap-2.5 sm:gap-4">
+              <span className="w-10 h-10 sm:w-12 sm:h-12 rounded-xl bg-success-container text-on-success-container flex items-center justify-center shrink-0">
+                <span className="material-symbols-outlined text-[20px] sm:text-[24px]">
                   account_balance_wallet
                 </span>
               </span>
-              <div>
-                <div className="text-label-md text-light-on-surface-variant">{t('totalSpent')}</div>
-                <div className="font-headline text-headline-lg text-light-on-surface tabular-nums">
+              <div className="min-w-0">
+                <div className="text-[11px] sm:text-label-md text-light-on-surface-variant leading-tight">{t('totalSpent')}</div>
+                <div className="font-headline text-[1.25rem] sm:text-headline-lg text-light-on-surface tabular-nums truncate">
                   ₹{totalSpent.toLocaleString('en-IN')}
                 </div>
               </div>
@@ -188,8 +188,8 @@ export const FarmerDashboardPage: React.FC = () => {
       </section>
 
       {/* Middle Row: Booking Activity, Weather Overview, AI Recommendation */}
-      <section className="grid grid-cols-1 lg:grid-cols-12 gap-6 items-stretch">
-        <article className="lg:col-span-5 rounded-xl bg-light-surface-container-lowest border border-light-outline-variant/60 p-6 flex flex-col gap-4">
+      <section className="grid grid-cols-1 lg:grid-cols-12 gap-4 sm:gap-6 items-stretch">
+        <article className="lg:col-span-5 rounded-xl bg-light-surface-container-lowest border border-light-outline-variant/60 p-4 sm:p-6 flex flex-col gap-4">
           <div className="flex items-center justify-between">
             <div>
               <h2 className="font-title text-title-lg text-light-on-surface">{t('bookingActivity')}</h2>
@@ -264,7 +264,7 @@ export const FarmerDashboardPage: React.FC = () => {
           </div>
         </article>
 
-        <article className="lg:col-span-4 rounded-xl bg-light-surface-container-lowest border border-light-outline-variant/60 p-6 flex flex-col justify-between gap-4">
+        <article className="lg:col-span-4 rounded-xl bg-light-surface-container-lowest border border-light-outline-variant/60 p-4 sm:p-6 flex flex-col justify-between gap-4">
           <div className="flex items-center justify-between gap-2">
             <h2 className="font-title text-title-lg text-light-on-surface">{t('weatherOverview')}</h2>
             <span className="text-label-sm font-label text-light-primary truncate">
@@ -308,7 +308,7 @@ export const FarmerDashboardPage: React.FC = () => {
           </div>
         </article>
 
-        <article className="lg:col-span-3 rounded-xl bg-light-surface-container-lowest border border-light-outline-variant/60 p-6 flex flex-col justify-between gap-4">
+        <article className="lg:col-span-3 rounded-xl bg-light-surface-container-lowest border border-light-outline-variant/60 p-4 sm:p-6 flex flex-col justify-between gap-4">
           <div className="flex items-center gap-2">
             <span className="material-symbols-outlined text-[22px] text-light-primary">
               auto_awesome
@@ -338,8 +338,8 @@ export const FarmerDashboardPage: React.FC = () => {
       </section>
 
       {/* Bottom Row: Full-Width Nearby Equipment */}
-      <section className="grid grid-cols-1 gap-6 items-stretch">
-        <article className="rounded-xl bg-light-surface-container-lowest border border-light-outline-variant/60 p-6 flex flex-col gap-4">
+      <section className="grid grid-cols-1 gap-4 sm:gap-6 items-stretch">
+        <article className="rounded-xl bg-light-surface-container-lowest border border-light-outline-variant/60 p-4 sm:p-6 flex flex-col gap-4">
           <div className="flex items-center justify-between">
             <h2 className="font-title text-title-lg text-light-on-surface">Nearby Equipment</h2>
             <Link

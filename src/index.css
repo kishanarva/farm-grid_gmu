@@ -3,6 +3,12 @@
 @tailwind utilities;
 
 @layer base {
+  html,
+  body {
+    overflow-x: clip;
+    -webkit-tap-highlight-color: transparent;
+  }
+
   body {
     font-family: "Plus Jakarta Sans", "Inter", -apple-system, BlinkMacSystemFont, sans-serif;
     -webkit-font-smoothing: antialiased;
@@ -14,6 +20,14 @@
   h1, h2, h3, h4 {
     letter-spacing: -0.025em;
   }
+}
+
+.no-scrollbar {
+  scrollbar-width: none;
+  -ms-overflow-style: none;
+}
+.no-scrollbar::-webkit-scrollbar {
+  display: none;
 }
 
 .material-symbols-outlined,
@@ -49,6 +63,12 @@
   background-size: cover;
   background-attachment: fixed;
   background-repeat: no-repeat;
+}
+
+@media (max-width: 1024px) {
+  .app-scenic-bg {
+    background-attachment: scroll;
+  }
 }
 
 /* Public Hero Scenic Fade */

@@ -41,16 +41,26 @@ export const DashboardLayout: React.FC<DashboardLayoutProps> = ({
   const navContent = (
     <div className="flex flex-col justify-between h-full">
       <div className="flex flex-col gap-5">
-        <Link to="/" className="flex items-center gap-2.5 px-2 py-1">
-          <span className="inline-flex items-center justify-center w-8 h-8 rounded-lg bg-[#E9F5EA] text-[#075C35]">
-            <span className="material-symbols-outlined icon-filled text-[18px]" aria-hidden="true">
-              grid_view
+        <div className="flex items-center justify-between gap-2 px-2 py-1">
+          <Link to="/" className="flex items-center gap-2.5">
+            <span className="inline-flex items-center justify-center w-8 h-8 rounded-lg bg-[#E9F5EA] text-[#075C35]">
+              <span className="material-symbols-outlined icon-filled text-[18px]" aria-hidden="true">
+                grid_view
+              </span>
             </span>
-          </span>
-          <span className="font-headline text-[20px] font-bold tracking-[-0.025em] text-[#17251C]">
-            {t('brand')}
-          </span>
-        </Link>
+            <span className="font-headline text-[20px] font-bold tracking-[-0.025em] text-[#17251C]">
+              {t('brand')}
+            </span>
+          </Link>
+          <button
+            type="button"
+            onClick={() => setMobileMenuOpen(false)}
+            aria-label="Close navigation menu"
+            className="lg:hidden w-8 h-8 rounded-full bg-[#F7F9F4] border border-[#E5EAE5] flex items-center justify-center text-[#526058]"
+          >
+            <span className="material-symbols-outlined text-[18px]">close</span>
+          </button>
+        </div>
 
         <div className="flex flex-col gap-1.5">
           <div className="px-3 pb-1 text-[0.71rem] font-bold uppercase tracking-[0.05em] text-[#718078]">
@@ -92,7 +102,7 @@ export const DashboardLayout: React.FC<DashboardLayoutProps> = ({
   );
 
   return (
-    <div className="app-scenic-bg min-h-screen lg:grid lg:grid-cols-[262px_1fr] flex flex-col text-[#17251C]">
+    <div className="app-scenic-bg min-h-screen overflow-x-clip lg:grid lg:grid-cols-[262px_1fr] flex flex-col text-[#17251C]">
       {/* Desktop Frosted Glass Sidebar */}
       <aside className="hidden lg:flex glass-sidebar flex-col p-4 sticky top-0 h-screen overflow-y-auto">
         {navContent}
@@ -102,7 +112,7 @@ export const DashboardLayout: React.FC<DashboardLayoutProps> = ({
       {mobileMenuOpen && (
         <div className="fixed inset-0 z-50 lg:hidden flex">
           <div className="fixed inset-0 bg-black/30 backdrop-blur-sm" onClick={() => setMobileMenuOpen(false)} />
-          <aside className="relative z-10 w-[262px] glass-sidebar h-full p-4 overflow-y-auto">
+          <aside className="relative z-10 w-[270px] max-w-[82vw] glass-sidebar h-full p-4 overflow-y-auto">
             {navContent}
           </aside>
         </div>
@@ -110,13 +120,13 @@ export const DashboardLayout: React.FC<DashboardLayoutProps> = ({
 
       {/* Main Content */}
       <div className="flex-1 flex flex-col min-w-0">
-        <header className="h-16 glass-topbar px-5 md:px-6 flex items-center justify-between gap-4 sticky top-0 z-30">
-          <div className="flex items-center gap-3 min-w-0">
+        <header className="min-h-16 py-2 sm:py-0 glass-topbar px-3 sm:px-5 md:px-6 flex flex-wrap items-center justify-between gap-2 sm:gap-4 sticky top-0 z-30">
+          <div className="flex items-center gap-2 sm:gap-3 min-w-0 flex-1">
             <button
               type="button"
               onClick={() => setMobileMenuOpen(true)}
               aria-label="Open navigation menu"
-              className="lg:hidden w-9 h-9 rounded-full bg-[#F7F9F4] border border-[#E5EAE5] flex items-center justify-center text-[#17251C]"
+              className="lg:hidden w-9 h-9 rounded-full bg-[#F7F9F4] border border-[#E5EAE5] flex items-center justify-center text-[#17251C] shrink-0"
             >
               <span className="material-symbols-outlined text-[20px]">menu</span>
             </button>
@@ -125,7 +135,7 @@ export const DashboardLayout: React.FC<DashboardLayoutProps> = ({
               <Link
                 to={backTo.to}
                 aria-label={backTo.label}
-                className="w-9 h-9 rounded-full bg-[#FFFFFF] border border-[#E5EAE5] flex items-center justify-center text-[#17251C] hover:border-[#16834B] hover:text-[#075C35] transition-colors"
+                className="w-8 h-8 sm:w-9 sm:h-9 rounded-full bg-[#FFFFFF] border border-[#E5EAE5] flex items-center justify-center text-[#17251C] hover:border-[#16834B] hover:text-[#075C35] transition-colors shrink-0"
               >
                 <span className="material-symbols-outlined text-[18px]" aria-hidden="true">
                   arrow_back
@@ -133,18 +143,18 @@ export const DashboardLayout: React.FC<DashboardLayoutProps> = ({
               </Link>
             )}
 
-            <h1 className="font-headline text-[1.1rem] font-bold tracking-[-0.02em] text-[#17251C] truncate">
+            <h1 className="font-headline text-[1rem] sm:text-[1.1rem] font-bold tracking-[-0.02em] text-[#17251C] truncate">
               {title}
             </h1>
           </div>
 
-          <div className="flex items-center gap-3 shrink-0">
+          <div className="flex items-center gap-1.5 sm:gap-3 shrink-0 max-w-full">
             <LanguageSwitcher />
             {headerRight}
           </div>
         </header>
 
-        <main className="flex-1 p-5 md:p-7 flex flex-col gap-6 w-full">{children}</main>
+        <main className="flex-1 p-3.5 sm:p-5 md:p-7 flex flex-col gap-4 sm:gap-6 w-full min-w-0">{children}</main>
       </div>
 
       <SidebarVoiceFloatingPanel />

@@ -282,7 +282,7 @@ export const AdminDashboardPage: React.FC = () => {
   );
 
   return (
-    <div className="app-scenic-bg min-h-screen lg:grid lg:grid-cols-[262px_1fr] flex flex-col text-[#17251C]">
+    <div className="app-scenic-bg min-h-screen overflow-x-clip lg:grid lg:grid-cols-[262px_1fr] flex flex-col text-[#17251C]">
       <aside className="hidden lg:flex glass-sidebar flex-col p-4 sticky top-0 h-screen overflow-y-auto">
         {navContent}
       </aside>
@@ -293,37 +293,37 @@ export const AdminDashboardPage: React.FC = () => {
             className="fixed inset-0 bg-black/30 backdrop-blur-sm"
             onClick={() => setMobileMenuOpen(false)}
           />
-          <aside className="relative z-10 w-[262px] glass-sidebar h-full p-4 overflow-y-auto">
+          <aside className="relative z-10 w-[270px] max-w-[82vw] glass-sidebar h-full p-4 overflow-y-auto">
             {navContent}
           </aside>
         </div>
       )}
 
       <div className="flex-1 flex flex-col min-w-0">
-        <header className="h-16 glass-topbar px-5 md:px-6 flex items-center justify-between gap-4 sticky top-0 z-30">
-          <div className="flex items-center gap-3 min-w-0">
+        <header className="min-h-16 py-2 sm:py-0 glass-topbar px-3 sm:px-5 md:px-6 flex items-center justify-between gap-2 sm:gap-4 sticky top-0 z-30">
+          <div className="flex items-center gap-2 sm:gap-3 min-w-0">
             <button
               type="button"
               onClick={() => setMobileMenuOpen(true)}
               aria-label="Open admin menu"
-              className="lg:hidden w-9 h-9 rounded-full bg-[#F7F9F4] border border-[#E5EAE5] flex items-center justify-center"
+              className="lg:hidden w-9 h-9 rounded-full bg-[#F7F9F4] border border-[#E5EAE5] flex items-center justify-center shrink-0"
             >
               <span className="material-symbols-outlined text-[20px]">menu</span>
             </button>
-            <h1 className="font-headline text-[1.1rem] font-bold tracking-[-0.02em] text-[#17251C] truncate">
+            <h1 className="font-headline text-[1rem] sm:text-[1.1rem] font-bold tracking-[-0.02em] text-[#17251C] truncate">
               {t(ADMIN_TABS.find((tab) => tab.id === activeTab)?.key || 'adminOverview')}
             </h1>
           </div>
 
-          <div className="flex items-center gap-2.5 shrink-0">
+          <div className="flex items-center gap-1.5 sm:gap-2.5 shrink-0">
             <LanguageSwitcher />
-            <span className="px-3.5 py-1.5 rounded-full bg-[#E9F5EA] text-[#075C35] font-label text-[12px] font-semibold">
+            <span className="hidden sm:inline-flex px-3.5 py-1.5 rounded-full bg-[#E9F5EA] text-[#075C35] font-label text-[12px] font-semibold">
               {weather.cityLabel} · {weather.tempC}°C
             </span>
           </div>
         </header>
 
-        <main className="flex-1 p-5 md:p-7 flex flex-col gap-6 w-full">
+        <main className="flex-1 p-3.5 sm:p-5 md:p-7 flex flex-col gap-4 sm:gap-6 w-full min-w-0">
           {/* 1. Overview */}
           {activeTab === 'overview' && (
             <>

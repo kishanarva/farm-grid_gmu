@@ -292,7 +292,7 @@ export const RequestResourcePage: React.FC = () => {
         {/* Left Main 4-Step Form */}
         <form onSubmit={handleSubmit} className="xl:col-span-8 min-w-0 flex flex-col gap-6">
           {/* 1. Select Resource Type */}
-          <section className="rounded-xl bg-light-surface-container-lowest border border-light-outline-variant/60 p-6 flex flex-col gap-4">
+          <section className="rounded-xl bg-light-surface-container-lowest border border-light-outline-variant/60 p-4 sm:p-6 flex flex-col gap-4">
             <div className="flex items-center gap-2">
               <span className="material-symbols-outlined text-[20px] text-light-primary">
                 agriculture
@@ -324,7 +324,7 @@ export const RequestResourcePage: React.FC = () => {
           </section>
 
           {/* 2. Farm Information */}
-          <section className="rounded-xl bg-light-surface-container-lowest border border-light-outline-variant/60 p-6 flex flex-col gap-4">
+          <section className="rounded-xl bg-light-surface-container-lowest border border-light-outline-variant/60 p-4 sm:p-6 flex flex-col gap-4">
             <div className="flex items-center justify-between">
               <div className="flex items-center gap-2">
                 <span className="material-symbols-outlined text-[20px] text-light-primary">
@@ -495,7 +495,7 @@ export const RequestResourcePage: React.FC = () => {
           </section>
 
           {/* 3. Operational Schedule */}
-          <section className="rounded-xl bg-light-surface-container-lowest border border-light-outline-variant/60 p-6 flex flex-col gap-4">
+          <section className="rounded-xl bg-light-surface-container-lowest border border-light-outline-variant/60 p-4 sm:p-6 flex flex-col gap-4">
             <div className="flex items-center gap-2">
               <span className="material-symbols-outlined text-[20px] text-light-primary">
                 calendar_today
@@ -562,7 +562,7 @@ export const RequestResourcePage: React.FC = () => {
           </section>
 
           {/* 4. Probability of Dispatch (Priority Queue Analysis) */}
-          <section className="rounded-xl bg-light-surface-container-lowest border border-light-outline-variant/60 p-6 flex flex-col gap-4">
+          <section className="rounded-xl bg-light-surface-container-lowest border border-light-outline-variant/60 p-4 sm:p-6 flex flex-col gap-4">
             <div className="flex flex-wrap items-center justify-between gap-2">
               <div className="flex items-center gap-2">
                 <span className="material-symbols-outlined text-[20px] text-light-primary">
@@ -712,7 +712,7 @@ export const RequestResourcePage: React.FC = () => {
         </form>
 
         {/* Right Live Dispatch Summary Sidebar */}
-        <aside className="xl:col-span-4 min-w-0 rounded-xl bg-light-surface-container-lowest border border-light-outline-variant/60 p-5 flex flex-col gap-4 sticky top-24">
+        <aside className="xl:col-span-4 min-w-0 rounded-xl bg-light-surface-container-lowest border border-light-outline-variant/60 p-4 sm:p-5 flex flex-col gap-4 xl:sticky xl:top-24">
           <div className="flex items-center justify-between gap-2 flex-wrap">
             <span className="px-2.5 py-0.5 rounded bg-success-container text-on-success-container font-label text-label-sm">
               LIVE DISPATCH

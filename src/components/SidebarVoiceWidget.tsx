@@ -133,7 +133,7 @@ export const SidebarVoiceFloatingPanel: React.FC<{ dock?: 'sidebar' | 'bottom-ri
     <section
       data-no-translate="true"
       aria-label="FarmGrid AI Voice Assistant"
-      className={`fixed z-50 bottom-3 inset-x-3 sm:inset-x-auto sm:bottom-5 ${dockClasses} sm:w-[400px] md:w-[430px] max-h-[82vh] rounded-3xl bg-[#FFFFFF]/95 backdrop-blur-xl border border-[#16834B]/25 shadow-2xl flex flex-col overflow-hidden`}
+      className={`fixed z-50 bottom-2 inset-x-2 sm:inset-x-auto sm:bottom-5 ${dockClasses} sm:w-[400px] md:w-[430px] max-h-[82svh] rounded-3xl bg-[#FFFFFF]/95 backdrop-blur-xl border border-[#16834B]/25 shadow-2xl flex flex-col overflow-hidden`}
     >
       {/* Responsive Header */}
       <div className="flex items-center justify-between gap-2 px-4 py-3 bg-[#F7F9F4] border-b border-[#E5EAE5]">

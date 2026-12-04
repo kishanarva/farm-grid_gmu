@@ -73,7 +73,7 @@ export const PublicNavbar: React.FC<{ transparent?: boolean }> = ({ transparent 
         transparent ? 'bg-[#F2F3ED]/95 backdrop-blur-md' : 'glass-topbar'
       }`}
     >
-      <div className="w-full px-4 md:px-10 h-16 flex items-center justify-between gap-4 lg:gap-6">
+      <div className="w-full px-3 sm:px-4 md:px-10 h-14 sm:h-16 flex items-center justify-between gap-2 lg:gap-6">
         <Link
           to="/"
           onClick={(e) => {
@@ -84,14 +84,14 @@ export const PublicNavbar: React.FC<{ transparent?: boolean }> = ({ transparent 
               window.scrollTo({ top: 0, behavior: 'smooth' });
             }
           }}
-          className="flex items-center gap-2 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[#075C35] rounded-md shrink-0"
+          className="flex items-center gap-1.5 sm:gap-2 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[#075C35] rounded-md shrink-0"
         >
           <span className="inline-flex items-center justify-center w-7 h-7 rounded-lg text-[#2FB344]">
-            <span className="material-symbols-outlined icon-filled text-[22px]" aria-hidden="true">
+            <span className="material-symbols-outlined icon-filled text-[20px] sm:text-[22px]" aria-hidden="true">
               grid_view
             </span>
           </span>
-          <span className="font-headline text-[19px] font-bold tracking-[-0.025em] text-[#16834B]">
+          <span className="font-headline text-[17px] sm:text-[19px] font-bold tracking-[-0.025em] text-[#16834B]">
             {t('brand')}
           </span>
         </Link>
@@ -120,19 +120,19 @@ export const PublicNavbar: React.FC<{ transparent?: boolean }> = ({ transparent 
           })}
         </nav>
 
-        <div className="flex items-center gap-2.5">
+        <div className="flex items-center gap-1.5 sm:gap-2.5 shrink-0">
           <LanguageSwitcher />
 
           <Link
             to="/auth"
-            className="inline-flex items-center justify-center px-5 py-2 rounded-full bg-[#FFFFFF] text-[#17251C] border border-[#E5EAE5] font-label text-[0.84rem] font-semibold hover:border-[#16834B] hover:text-[#075C35] hover:-translate-y-[1px] transition-all duration-state-change"
+            className="inline-flex items-center justify-center px-3 sm:px-5 py-1.5 sm:py-2 rounded-full bg-[#FFFFFF] text-[#17251C] border border-[#E5EAE5] font-label text-[0.76rem] sm:text-[0.84rem] font-semibold hover:border-[#16834B] hover:text-[#075C35] hover:-translate-y-[1px] transition-all duration-state-change whitespace-nowrap"
           >
             {t('login')}
           </Link>
 
           <Link
             to="/auth"
-            className="inline-flex items-center justify-center gap-2 px-5 py-2 rounded-full bg-[#121413] text-[#FFFFFF] font-label text-[0.84rem] font-semibold hover:bg-[#075C35] hover:-translate-y-[1px] transition-all duration-state-change"
+            className="hidden sm:inline-flex items-center justify-center gap-2 px-5 py-2 rounded-full bg-[#121413] text-[#FFFFFF] font-label text-[0.84rem] font-semibold hover:bg-[#075C35] hover:-translate-y-[1px] transition-all duration-state-change whitespace-nowrap"
           >
             <span>{t('getStarted')}</span>
           </Link>
@@ -142,7 +142,7 @@ export const PublicNavbar: React.FC<{ transparent?: boolean }> = ({ transparent 
       {/* Responsive tab bar on narrow viewports so upside feature tabs stay visible */}
       <nav
         aria-label="Mobile section navigation"
-        className="flex md:hidden items-center gap-1.5 px-4 pb-2.5 overflow-x-auto"
+        className="no-scrollbar flex md:hidden items-center gap-1.5 px-3 pb-2.5 overflow-x-auto"
       >
         {PUBLIC_NAV_ITEMS.map((item) => {
           const isActive = location.pathname === '/' && activeSection === item.id;

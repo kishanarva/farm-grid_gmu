@@ -222,14 +222,14 @@ export const LandingPage: React.FC = () => {
         {/* Full-Screen Edge-to-Edge Scenic Hero */}
         <section
           id="home"
-          className="hero-scenic-bg w-full min-h-[calc(100vh-64px)] flex flex-col items-center justify-between pt-8 md:pt-12 pb-6 px-5 text-center"
+          className="hero-scenic-bg w-full min-h-[calc(100svh-96px)] sm:min-h-[calc(100vh-64px)] flex flex-col items-center justify-between pt-6 sm:pt-12 pb-6 px-4 sm:px-5 text-center"
         >
-          <div className="max-w-3xl mx-auto flex flex-col items-center gap-4 pop-in-3d">
-            <span className="inline-flex items-center px-4 py-1.5 rounded-full bg-[#FFFFFF]/90 text-[#17251C] border border-[#E5EAE5] font-label text-[0.76rem] font-semibold shadow-sm">
+          <div className="max-w-3xl mx-auto flex flex-col items-center gap-3.5 sm:gap-4 pop-in-3d">
+            <span className="inline-flex items-center px-3.5 sm:px-4 py-1.5 rounded-full bg-[#FFFFFF]/90 text-[#17251C] border border-[#E5EAE5] font-label text-[0.74rem] sm:text-[0.76rem] font-semibold shadow-sm">
               {t('heroBadge')}
             </span>
 
-            <h1 className="font-display text-[34px] md:text-[52px] font-bold leading-[1.1] tracking-[-0.03em] text-[#17251C] text-balance">
+            <h1 className="font-display text-[28px] sm:text-[36px] md:text-[52px] font-bold leading-[1.12] tracking-[-0.03em] text-[#17251C] text-balance">
               {t('heroTitle1')}
               <span className="text-[#34BD4B] block">{t('heroTitle2')}</span>
             </h1>
@@ -281,20 +281,20 @@ export const LandingPage: React.FC = () => {
             <section
               key={section.id}
               id={section.id}
-              className={`scroll-mt-16 w-full min-h-[calc(100vh-64px)] flex items-center py-16 md:py-24 px-6 md:px-12 border-t border-[#E5EAE5] ${
+              className={`scroll-mt-24 md:scroll-mt-16 w-full md:min-h-[calc(100vh-64px)] flex items-center py-10 sm:py-16 md:py-24 px-4 sm:px-6 md:px-12 border-t border-[#E5EAE5] ${
                 isAltBg ? 'bg-[#FFFFFF]' : 'bg-[#F7F9F4]'
               }`}
             >
-              <div className="max-w-6xl mx-auto w-full flex flex-col gap-8">
+              <div className="max-w-6xl mx-auto w-full flex flex-col gap-6 sm:gap-8">
                 <div className="flex flex-col md:flex-row md:items-end justify-between gap-4">
                   <div className="flex flex-col gap-2">
-                    <span className="inline-flex items-center gap-2 w-fit px-3.5 py-1 rounded-full bg-[#E9F5EA] text-[#075C35] font-label text-[12px] font-bold tracking-wide uppercase">
-                      <span className="material-symbols-outlined text-[16px]">{section.icon}</span>
+                    <span className="inline-flex items-center gap-2 w-fit px-3 sm:px-3.5 py-1 rounded-full bg-[#E9F5EA] text-[#075C35] font-label text-[11px] sm:text-[12px] font-bold tracking-wide uppercase">
+                      <span className="material-symbols-outlined text-[15px] sm:text-[16px]">{section.icon}</span>
                       <span>
                         0{sectionIdx + 1} · {section.tabLabel} — {section.badge}
                       </span>
                     </span>
-                    <h2 className="font-display text-[28px] md:text-[38px] font-bold tracking-[-0.025em] text-[#17251C]">
+                    <h2 className="font-display text-[23px] sm:text-[28px] md:text-[38px] font-bold tracking-[-0.025em] text-[#17251C]">
                       {section.headline}
                     </h2>
                   </div>
@@ -389,7 +389,7 @@ export const LandingPage: React.FC = () => {
 
       {showDemoModal && (
         <div className="fixed inset-0 z-50 flex items-center justify-center bg-black/40 backdrop-blur-sm p-4">
-          <div className="w-full max-w-lg glass-card p-6 shadow-xl flex flex-col gap-4">
+          <div className="w-full max-w-lg max-h-[90svh] overflow-y-auto glass-card p-5 sm:p-6 shadow-xl flex flex-col gap-4">
             <div className="flex items-center justify-between">
               <h3 className="font-headline text-[18px] font-bold text-[#17251C]">
                 How FarmGrid Works
@@ -406,7 +406,7 @@ export const LandingPage: React.FC = () => {
               Select any feature module to preview how FarmGrid coordinates weather-risk AI scoring,
               priority queues, verified equipment, and multilingual voice assistance.
             </p>
-            <div className="grid grid-cols-2 gap-3">
+            <div className="grid grid-cols-1 sm:grid-cols-2 gap-3">
               {FEATURE_SECTIONS.filter((f) => f.id !== 'key-features').map((section) => (
                 <button
                   key={section.id}
@@ -429,7 +429,7 @@ export const LandingPage: React.FC = () => {
         <button
           type="button"
           onClick={handleTriggerClick}
-          className="fixed bottom-5 right-5 z-40 inline-flex items-center gap-2.5 pl-2.5 pr-4 py-2 rounded-full bg-[#FFFFFF]/95 backdrop-blur-md border border-[#16834B]/30 shadow-xl hover:border-[#075C35] hover:-translate-y-0.5 transition-all"
+          className="fixed bottom-3.5 right-3.5 sm:bottom-5 sm:right-5 z-40 inline-flex items-center gap-2 sm:gap-2.5 pl-2 pr-3 sm:pl-2.5 sm:pr-4 py-1.5 sm:py-2 rounded-full bg-[#FFFFFF]/95 backdrop-blur-md border border-[#16834B]/30 shadow-xl hover:border-[#075C35] hover:-translate-y-0.5 transition-all"
         >
           <span
             className={`w-9 h-9 rounded-full text-white flex items-center justify-center shrink-0 ${

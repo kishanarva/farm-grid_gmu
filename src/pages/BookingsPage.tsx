@@ -23,7 +23,7 @@ export const BookingsPage: React.FC = () => {
       headerRight={
         <Link
           to="/request-resource"
-          className="px-4 py-2 rounded-full bg-light-primary text-light-on-primary font-label text-label-md hover:bg-light-primary-container"
+          className="px-3 sm:px-4 py-1.5 sm:py-2 rounded-full bg-light-primary text-light-on-primary font-label text-[12px] sm:text-label-md hover:bg-light-primary-container whitespace-nowrap"
         >
           + New Booking Request
         </Link>

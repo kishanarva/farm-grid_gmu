@@ -1195,7 +1195,6 @@ export const SidebarVoiceProvider: React.FC<{ children: React.ReactNode }> = ({ 
 
       try {
         let res: Response | null = null;
-        let lastStatus = 0;
 
         for (const base of getCandidateApiBases()) {
           try {
@@ -1220,7 +1219,6 @@ export const SidebarVoiceProvider: React.FC<{ children: React.ReactNode }> = ({ 
               }),
               signal: controller.signal,
             });
-            lastStatus = candidateRes.status;
             if (candidateRes.ok && candidateRes.body) {
               resolvedApiBaseRef.current = base;
               setAiConnected(true);
@@ -1233,8 +1231,62 @@ export const SidebarVoiceProvider: React.FC<{ children: React.ReactNode }> = ({ 
         }
 
         if (!res) {
-          // Seamless fallback when backend /api/chat returns 404 or is unreachable (e.g. static host)
-          if (lastStatus === 404 || lastStatus === 503 || lastStatus === 0) {
+          // Seamless fallback when backend /api/chat fails (e.g. 404, 503 missing key, 500, 502, 429, or unreachable)
+          setAiConnected(false);
+          fullReply = generateLocalVoiceReply(nextHistory, {
+            isPublicHome,
+            farmerName,
+            weather,
+            equipmentList,
+            myBookings,
+          });
+        } else {
+          try {
+            const reader = res.body!.getReader();
+            const decoder = new TextDecoder('utf-8');
+            let buffer = '';
+
+            while (true) {
+              const { value, done } = await reader.read();
+              if (done) break;
+              buffer += decoder.decode(value, { stream: true });
+              const frames = buffer.split(/\r?\n\r?\n/);
+              buffer = frames.pop() || '';
+
+              for (const frame of frames) {
+                const parsed = parseSseFrame(frame);
+                if (!parsed) continue;
+                if (parsed.event === 'token' && typeof parsed.data?.text === 'string') {
+                  fullReply += parsed.data.text;
+                  setTurns([...nextHistory, { role: 'assistant', content: fullReply }]);
+                } else if (parsed.event === 'error') {
+                  throw new Error(parsed.data?.message || 'Unable to stream reply.');
+                }
+              }
+            }
+
+            if (buffer.trim()) {
+              const parsed = parseSseFrame(buffer);
+              if (parsed?.event === 'token' && typeof parsed.data?.text === 'string') {
+                fullReply += parsed.data.text;
+                setTurns([...nextHistory, { role: 'assistant', content: fullReply }]);
+              }
+            }
+          } catch (streamErr) {
+            if ((streamErr as Error)?.name === 'AbortError') throw streamErr;
+            if (!fullReply.trim()) {
+              setAiConnected(false);
+              fullReply = generateLocalVoiceReply(nextHistory, {
+                isPublicHome,
+                farmerName,
+                weather,
+                equipmentList,
+                myBookings,
+              });
+            }
+          }
+
+          if (!fullReply.trim()) {
             fullReply = generateLocalVoiceReply(nextHistory, {
               isPublicHome,
               farmerName,
@@ -1242,39 +1294,6 @@ export const SidebarVoiceProvider: React.FC<{ children: React.ReactNode }> = ({ 
               equipmentList,
               myBookings,
             });
-          } else {
-            throw new Error(`Server error (${lastStatus})`);
-          }
-        } else {
-          const reader = res.body!.getReader();
-          const decoder = new TextDecoder('utf-8');
-          let buffer = '';
-
-          while (true) {
-            const { value, done } = await reader.read();
-            if (done) break;
-            buffer += decoder.decode(value, { stream: true });
-            const frames = buffer.split(/\r?\n\r?\n/);
-            buffer = frames.pop() || '';
-
-            for (const frame of frames) {
-              const parsed = parseSseFrame(frame);
-              if (!parsed) continue;
-              if (parsed.event === 'token' && typeof parsed.data?.text === 'string') {
-                fullReply += parsed.data.text;
-                setTurns([...nextHistory, { role: 'assistant', content: fullReply }]);
-              } else if (parsed.event === 'error') {
-                throw new Error(parsed.data?.message || 'Unable to stream reply.');
-              }
-            }
-          }
-
-          if (buffer.trim()) {
-            const parsed = parseSseFrame(buffer);
-            if (parsed?.event === 'token' && typeof parsed.data?.text === 'string') {
-              fullReply += parsed.data.text;
-              setTurns([...nextHistory, { role: 'assistant', content: fullReply }]);
-            }
           }
         }
 
@@ -1409,7 +1428,12 @@ export const SidebarVoiceProvider: React.FC<{ children: React.ReactNode }> = ({ 
       const stream = await navigator.mediaDevices.getUserMedia({ audio: true });
       streamRef.current = stream;
       const chunks: BlobPart[] = [];
-      const recorder = new MediaRecorder(stream);
+      let recorder: MediaRecorder;
+      try {
+        recorder = new MediaRecorder(stream, { audioBitsPerSecond: 32000 });
+      } catch {
+        recorder = new MediaRecorder(stream);
+      }
       recorderRef.current = recorder;
       const startedAt = Date.now();
 
@@ -1431,6 +1455,10 @@ export const SidebarVoiceProvider: React.FC<{ children: React.ReactNode }> = ({ 
         if (cancelledRef.current || chunks.length === 0) return;
 
         const blob = new Blob(chunks, { type: recorder.mimeType || 'audio/webm' });
+        if (blob.size < 350) {
+          setError('Speak clearly for at least 1 second, or type below.');
+          return;
+        }
         const durationSeconds = Math.max(1, Math.round((Date.now() - startedAt) / 1000));
         setIsTranscribing(true);
 
@@ -1482,7 +1510,16 @@ export const SidebarVoiceProvider: React.FC<{ children: React.ReactNode }> = ({ 
 
           void sendQuery(rawTranscript);
         } catch (err) {
-          setError((err as Error)?.message || 'Voice input failed. Type below.');
+          setIsTranscribing(false);
+          // Seamless fallback to Fast Mic (browser Web Speech) if server STT is unavailable on Vercel
+          if (getSpeechCtor()) {
+            setVoiceEngine('browser');
+            setAiConnected(false);
+            setError('Switched to Fast Mic (browser voice). Tap mic to speak, or type below.');
+          } else {
+            setError((err as Error)?.message || 'Voice input failed. Type below.');
+          }
+          return;
         } finally {
           setIsTranscribing(false);
         }

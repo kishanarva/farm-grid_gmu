@@ -72,6 +72,7 @@ export function useSpeechRecognition({
   const latestInterimRef = useRef('');
   const onInterimResultRef = useRef(onInterimResult);
   const onFinalResultRef = useRef(onFinalResult);
+  const startNativeRef = useRef(null);
 
   useEffect(() => {
     onInterimResultRef.current = onInterimResult;
@@ -191,9 +192,16 @@ export function useSpeechRecognition({
       mediaStreamRef.current = stream;
 
       const mimeType = getSupportedRecorderMime();
-      const recorder = mimeType
-        ? new window.MediaRecorder(stream, { mimeType })
-        : new window.MediaRecorder(stream);
+      let recorder;
+      try {
+        recorder = mimeType
+          ? new window.MediaRecorder(stream, { mimeType, audioBitsPerSecond: 32000 })
+          : new window.MediaRecorder(stream, { audioBitsPerSecond: 32000 });
+      } catch {
+        recorder = mimeType
+          ? new window.MediaRecorder(stream, { mimeType })
+          : new window.MediaRecorder(stream);
+      }
 
       chunksRef.current = [];
       recordStartRef.current = Date.now();
@@ -241,6 +249,14 @@ export function useSpeechRecognition({
           onFinalResultRef.current?.(result.text, result.detectedLanguage);
         } catch (err) {
           if (err?.code !== 'ABORTED') {
+            if (hasNativeSpeech && !cancelledRef.current) {
+              setIsTranscribing(false);
+              if (transcribeAbortRef.current === controller) {
+                transcribeAbortRef.current = null;
+              }
+              startNativeRef.current?.();
+              return;
+            }
             setError(err?.message || mapSpeechError('generic'));
           }
         } finally {
@@ -378,6 +394,10 @@ export function useSpeechRecognition({
     uiLanguage,
     voiceLanguage,
   ]);
+
+  useEffect(() => {
+    startNativeRef.current = startNativeRecognition;
+  }, [startNativeRecognition]);
 
   const startListening = useCallback(() => {
     if (isListening || isTranscribing) return;

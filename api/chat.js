@@ -62,7 +62,7 @@ export default async function handler(req, res) {
   let resolvedFarmContext = body.farmContext || null;
   if (!resolvedFarmContext || !Array.isArray(resolvedFarmContext.equipmentList)) {
     try {
-      const [{ data: eqRows }, { data: bkRows }] = await Promise.all([
+      const dbLookup = Promise.all([
         supabasePublic
           .from('equipment')
           .select('id, name, category, price_per_hour, distance_km, owner, status')
@@ -73,23 +73,29 @@ export default async function handler(req, res) {
           .order('created_at', { ascending: false })
           .limit(10),
       ]);
-      resolvedFarmContext = {
-        ...(resolvedFarmContext || {}),
-        equipmentList: (eqRows || []).map((row) => ({
-          id: row.id,
-          name: row.name,
-          category: row.category,
-          pricePerHour: row.price_per_hour,
-          distanceKm: row.distance_km,
-          owner: row.owner,
-          status: row.status,
-        })),
-        myBookings: (bkRows || []).map((row) => ({
-          equipmentName: row.equipment_name,
-          dateLabel: row.date_label,
-          status: row.status,
-        })),
-      };
+      const timeoutPromise = new Promise((resolve) =>
+        setTimeout(() => resolve([{ data: [] }, { data: [] }]), 2000)
+      );
+      const [{ data: eqRows }, { data: bkRows }] = await Promise.race([dbLookup, timeoutPromise]);
+      if (Array.isArray(eqRows) && eqRows.length > 0) {
+        resolvedFarmContext = {
+          ...(resolvedFarmContext || {}),
+          equipmentList: eqRows.map((row) => ({
+            id: row.id,
+            name: row.name,
+            category: row.category,
+            pricePerHour: row.price_per_hour,
+            distanceKm: row.distance_km,
+            owner: row.owner,
+            status: row.status,
+          })),
+          myBookings: (bkRows || []).map((row) => ({
+            equipmentName: row.equipment_name,
+            dateLabel: row.date_label,
+            status: row.status,
+          })),
+        };
+      }
     } catch {
       // ignore fallback DB failure
     }

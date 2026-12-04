@@ -2,6 +2,57 @@ import { useCallback, useEffect, useRef, useState } from 'react';
 import { deleteConversationRemote, streamChat } from '../services/api.js';
 import { createId } from '../utils/dateGroups.js';
 
+function readJsonFromStorage(key, fallback = null) {
+  try {
+    const raw = typeof window !== 'undefined' ? window.localStorage.getItem(key) : null;
+    return raw ? JSON.parse(raw) : fallback;
+  } catch {
+    return fallback;
+  }
+}
+
+function buildFarmGridLocalFallbackReply(rawQuery) {
+  const q = String(rawQuery || '').toLowerCase();
+  const weather = readJsonFromStorage('farmgrid_synced_weather_v1', null);
+  const equipment = readJsonFromStorage('farmgrid_shared_equipment_v1', []);
+  const bookings = readJsonFromStorage('farmgrid_bookings_v1', []);
+
+  if (/\b(weather|rain|temperature|temp|forecast|humidity|wind|climate)\b/.test(q)) {
+    if (weather?.cityLabel) {
+      return `**Live Weather for ${weather.cityLabel}:** ${weather.tempC}°C (${weather.condition}), **${weather.rainProb}%** 48h rain probability (${weather.status}), Humidity ${weather.humidity}%, Wind ${weather.windKmh} km/h.\n\n**AI Advisory:** ${weather.decision || 'Conditions look manageable for field operations.'}`;
+    }
+    return 'Check the **Weather Analysis** tab or **Request Resource** page to sync real-time Open-Meteo telemetry for your city.';
+  }
+
+  if (/\b(booking|bookings|schedule|status|reserved)\b/.test(q)) {
+    if (Array.isArray(bookings) && bookings.length > 0) {
+      const list = bookings
+        .slice(0, 4)
+        .map((b) => `- **${b.equipmentName}** (${b.dateLabel}) — *${b.status}*`)
+        .join('\n');
+      return `Here are your recent FarmGrid bookings:\n\n${list}\n\nOpen **Booking Status** to track live dispatch progress.`;
+    }
+    return 'You currently have no active machinery bookings. Visit **Request Resource** or ask the **FarmGrid AI Voice** assistant in the sidebar to book a tractor or harvester.';
+  }
+
+  if (/\b(tractor|harvester|rotavator|tiller|sprayer|equipment|machinery|available|rent|book|price|rate)\b/.test(q)) {
+    const list = Array.isArray(equipment) ? equipment.filter((e) => e.status === 'Available').slice(0, 4) : [];
+    if (list.length > 0) {
+      const bullets = list
+        .map((e) => `- **${e.name}** — ₹${e.pricePerHour}/hr (${e.distanceKm} km away · Owner: ${e.owner})`)
+        .join('\n');
+      return `Available machinery near your hub right now:\n\n${bullets}\n\nTo schedule one, click **Browse Equipment** or use **Request Resource** for AI priority ranking.`;
+    }
+    return 'Machinery available on FarmGrid includes **Mahindra 575 DI Tractor** (₹850/hr), **Swaraj 744 FE Tractor** (₹800/hr), **Combine Harvester X9** (₹2,500/hr), and **Shaktiman 6ft Rotavator** (₹550/hr). Visit **Browse Equipment** or **Request Resource** to book.';
+  }
+
+  if (/\b(priority|rank|score|xai|explain|queue)\b/.test(q)) {
+    return 'FarmGrid ranks machinery requests out of **100 points** using live **48h weather/rain risk**, **crop growth stage** (Harvest Ready gets highest urgency), **crop readiness**, and **queue waiting time**. Check **Explainable AI** to inspect the exact step-by-step score breakdown.';
+  }
+
+  return 'I am **FarmGrid AI**, here to help with **tractors & harvesters**, **live weather risk**, **smart priority scoring**, and **bookings**.\n\nTry asking:\n- "What is today\'s weather advisory?"\n- "Which tractors are available?"\n- "Show my current bookings"\n- "How does priority ranking work?"';
+}
+
 export function useChat({
   apiBaseUrl,
   conversationsState,
@@ -98,19 +149,28 @@ export function useChat({
           }
         } else {
           if (!receivedAnyToken) {
+            const latestUserText =
+              [...historyForApi].reverse().find((m) => m.role === 'user')?.content || '';
+            const fallbackReply = buildFarmGridLocalFallbackReply(latestUserText);
+            setWaitingForFirstToken(false);
             updateConversationMessages(conversationId, (prevMsgs) =>
-              prevMsgs.filter((msg) => msg.id !== assistantMessageId)
+              prevMsgs.map((msg) =>
+                msg.id === assistantMessageId
+                  ? { ...msg, content: fallbackReply }
+                  : msg
+              )
             );
+          } else {
+            setError(
+              err?.message ||
+                'Failed to generate response. Please try again.'
+            );
+            setRetryPayload({
+              conversationId,
+              historyForApi,
+              attachments,
+            });
           }
-          setError(
-            err?.message ||
-              'Failed to generate response. Please try again.'
-          );
-          setRetryPayload({
-            conversationId,
-            historyForApi,
-            attachments,
-          });
         }
       } finally {
         isStreamingRef.current = false;

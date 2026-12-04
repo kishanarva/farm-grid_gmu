@@ -3,7 +3,7 @@ import { LangCode } from './translations';
 type PhraseLang = Exclude<LangCode, 'en'>;
 
 const UNIT_WORDS: Record<
-  'hrs' | 'hours' | 'hour' | 'pts' | 'points' | 'ac' | 'kmAway' | 'within' | 'under' | 'now' | 'feels' | 'updated' | 'of' | 'dry48h' | 'within48h' | 'maxProb' | 'rainWindow' | 'priorityBonus' | 'aiDecision' | 'dispatchProb' | 'dispatch' | 'autoCalc',
+  'hrs' | 'hours' | 'hour' | 'pts' | 'points' | 'ac' | 'kmAway' | 'within' | 'under' | 'now' | 'feels' | 'updated' | 'of' | 'dry48h' | 'within48h' | 'maxProb' | 'rainWindow' | 'priorityBonus' | 'aiDecision' | 'dispatchProb' | 'dispatch' | 'km' | 'kmh' | 'autoCalc',
   Record<PhraseLang, string>
 > = {
   hrs: {
@@ -89,6 +89,14 @@ const UNIT_WORDS: Record<
   dispatch: {
     hi: 'डिस्पैच', kn: 'ರವಾನೆ', te: 'డిస్పాచ్', ta: 'அனுப்புதல்', ml: 'ഡിസ്പാച്ച്', mr: 'डिस्पॅच',
     gu: 'ડિસ્પેચ', bn: 'ডিসপ্যাচ', pa: 'ਡਿਸਪੈਚ', or: 'ଡିସପ୍ୟାଚ୍', as: 'ডিছপেচ', ur: 'ڈسپیچ',
+  },
+  km: {
+    hi: 'किमी', kn: 'ಕಿ.ಮೀ', te: 'కి.మీ', ta: 'கி.மீ', ml: 'കി.മീ', mr: 'किमी',
+    gu: 'કિમી', bn: 'কিমি', pa: 'ਕਿ.ਮੀ', or: 'କି.ମି', as: 'কি.মি', ur: 'کلومیٹر',
+  },
+  kmh: {
+    hi: 'किमी/घंटा', kn: 'ಕಿ.ಮೀ/ಗಂ', te: 'కి.మీ/గం', ta: 'கி.மீ/ம', ml: 'കി.മീ/മ', mr: 'किमी/तास',
+    gu: 'કિમી/ક', bn: 'কিমি/ঘণ্টা', pa: 'ਕਿ.ਮੀ/ਘੰਟਾ', or: 'କି.ମି/ଘଣ୍ଟା', as: 'কি.মি/ঘণ্টা', ur: 'کلومیٹر/گھنٹہ',
   },
   autoCalc: {
     hi: '(स्वतः गणना)', kn: '(ಸ್ವಯಂ ಲೆಕ್ಕಾಚಾರ)', te: '(స్వయంగా లెక్కించబడింది)', ta: '(தானாக கணக்கிடப்பட்டது)', ml: '(സ്വയം കണക്കാക്കിയത്)', mr: '(स्वयंचलित मोजणी)',
@@ -200,6 +208,41 @@ export function translateSegment(
   const direct = lookupTerm(trimmed, lookup, lowerLookup);
   if (direct) return raw.replace(trimmed, direct);
 
+  // 1.5 Standalone unit fragments created when React interpolates numbers before unit text nodes
+  if (/^\/\s*(?:hour|hr)$/i.test(trimmed)) {
+    const space = trimmed.includes(' ') ? ' ' : '';
+    return raw.replace(trimmed, `/${space}${UNIT_WORDS.hour[pLang]}`);
+  }
+  if (/^%\s*Rain$/i.test(trimmed)) {
+    const w = lookupTerm('Rain', lookup, lowerLookup) || 'Rain';
+    return raw.replace(trimmed, `% ${w}`);
+  }
+  if (/^%\s*Humidity$/i.test(trimmed)) {
+    const w = lookupTerm('Humidity', lookup, lowerLookup) || 'Humidity';
+    return raw.replace(trimmed, `% ${w}`);
+  }
+  if (/^km\/h\s+Wind$/i.test(trimmed)) {
+    const w = lookupTerm('Wind', lookup, lowerLookup) || 'Wind';
+    return raw.replace(trimmed, `${UNIT_WORDS.kmh[pLang]} ${w}`);
+  }
+  if (/^km\/h$/i.test(trimmed)) {
+    return raw.replace(trimmed, UNIT_WORDS.kmh[pLang]);
+  }
+  if (/^km$/i.test(trimmed)) {
+    return raw.replace(trimmed, UNIT_WORDS.km[pLang]);
+  }
+  if (/^(?:hrs|hours)$/i.test(trimmed)) {
+    const w = trimmed.toLowerCase() === 'hours' ? UNIT_WORDS.hours[pLang] : UNIT_WORDS.hrs[pLang];
+    return raw.replace(trimmed, w);
+  }
+  if (/^(?:pts|points)$/i.test(trimmed)) {
+    const w = trimmed.toLowerCase() === 'points' ? UNIT_WORDS.points[pLang] : UNIT_WORDS.pts[pLang];
+    return raw.replace(trimmed, w);
+  }
+  if (/^ac$/i.test(trimmed)) {
+    return raw.replace(trimmed, UNIT_WORDS.ac[pLang]);
+  }
+
   // 2. Leading checkmark badge: "✓ OPTIMAL"
   if (trimmed.startsWith('✓ ')) {
     const rest = trimmed.slice(2).trim();
@@ -240,11 +283,13 @@ export function translateSegment(
     return raw.replace(trimmed, `${prefix}${tail}`);
   }
 
-  const aiDecisionMatch = trimmed.match(/^AI Decision for ([^:]+):\s*(.+)$/i);
+  const aiDecisionMatch = trimmed.match(/^AI Decision for ([^:]+):(?:\s*(.+))?$/i);
   if (aiDecisionMatch) {
     const prefix = UNIT_WORDS.aiDecision[pLang] || 'AI Decision';
-    const body = translateSegment(aiDecisionMatch[2], lang, lookup, lowerLookup);
-    return raw.replace(trimmed, `${prefix} (${aiDecisionMatch[1].trim()}): ${body}`);
+    const body = aiDecisionMatch[2]
+      ? ` ${translateSegment(aiDecisionMatch[2], lang, lookup, lowerLookup)}`
+      : '';
+    return raw.replace(trimmed, `${prefix} (${aiDecisionMatch[1].trim()}):${body}`);
   }
 
   // Live Open-Meteo reading template

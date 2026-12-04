@@ -1,56 +1,23 @@
 import React, { useEffect, useState } from 'react';
 import { DashboardLayout } from '../components/DashboardLayout';
 import {
-  getBookingsForFarmer,
+  FarmerPaymentItem,
   getLoggedInFarmer,
-  getPaidInvoiceIds,
+  getPaymentsForFarmer,
   markInvoicePaid,
 } from '../utils/session';
 
-interface PaymentItem {
-  id: string;
-  equipment: string;
-  date: string;
-  hours: number;
-  amount: number;
-  status: 'Paid' | 'Due';
-}
-
-const INITIAL_PAYMENTS: PaymentItem[] = [
-  { id: 'INV-2041', equipment: 'Mahindra 575 DI Tractor', date: 'Jun 16, 2026', hours: 4, amount: 3400, status: 'Paid' },
-  { id: 'INV-2042', equipment: 'Combine Harvester X9', date: 'Jun 18, 2026', hours: 4, amount: 10000, status: 'Due' },
-  { id: 'INV-2035', equipment: 'Shaktiman 6ft Rotavator', date: 'Jun 10, 2026', hours: 3, amount: 1650, status: 'Paid' },
-];
-
-function buildPaymentsForFarmer(farmer: string): PaymentItem[] {
-  const paidSet = new Set(getPaidInvoiceIds());
-  const dynamicBookings = getBookingsForFarmer(farmer).map((bk) => {
-    const id = `INV-${bk.id.replace(/[^a-zA-Z0-9]/g, '').slice(-6).toUpperCase() || 'BOOK'}`;
-    const isPaid = bk.status === 'Completed' || paidSet.has(id);
-    return {
-      id,
-      equipment: bk.equipmentName,
-      date: bk.dateLabel.split('·')[0].trim(),
-      hours: 4,
-      amount: bk.equipmentName.toLowerCase().includes('harvester') ? 10000 : 3400,
-      status: (isPaid ? 'Paid' : 'Due') as 'Paid' | 'Due',
-    };
-  });
-  if (dynamicBookings.length > 0) return dynamicBookings;
-  return INITIAL_PAYMENTS.map((p) => (paidSet.has(p.id) ? { ...p, status: 'Paid' } : p));
-}
-
 export const PaymentsPage: React.FC = () => {
   const [farmerName, setFarmerName] = useState(() => getLoggedInFarmer());
-  const [payments, setPayments] = useState<PaymentItem[]>(() =>
-    buildPaymentsForFarmer(getLoggedInFarmer())
+  const [payments, setPayments] = useState<FarmerPaymentItem[]>(() =>
+    getPaymentsForFarmer(getLoggedInFarmer())
   );
 
   useEffect(() => {
     const handleSync = () => {
       const nextFarmer = getLoggedInFarmer();
       setFarmerName(nextFarmer);
-      setPayments(buildPaymentsForFarmer(nextFarmer));
+      setPayments(getPaymentsForFarmer(nextFarmer));
     };
     window.addEventListener('farmgrid:data-updated', handleSync);
     return () => window.removeEventListener('farmgrid:data-updated', handleSync);
@@ -112,41 +79,49 @@ export const PaymentsPage: React.FC = () => {
             </tr>
           </thead>
           <tbody className="divide-y divide-light-outline-variant/40 text-body-md">
-            {payments.map((p) => (
-              <tr key={p.id}>
-                <td className="py-3.5 px-4 font-mono text-mono-sm">{p.id}</td>
-                <td className="py-3.5 px-4 font-label text-label-lg">{p.equipment}</td>
-                <td className="py-3.5 px-4 tabular-nums">{p.date}</td>
-                <td className="py-3.5 px-4 tabular-nums">{p.hours} hrs</td>
-                <td className="py-3.5 px-4 font-title text-title-md tabular-nums">
-                  ₹{p.amount.toLocaleString('en-IN')}
-                </td>
-                <td className="py-3.5 px-4">
-                  <span
-                    className={`px-3 py-1 rounded-full font-label text-label-sm ${
-                      p.status === 'Paid'
-                        ? 'bg-success-container text-on-success-container'
-                        : 'bg-warning-container text-on-warning-container'
-                    }`}
-                  >
-                    {p.status}
-                  </span>
-                </td>
-                <td className="py-3.5 px-4">
-                  {p.status === 'Due' ? (
-                    <button
-                      type="button"
-                      onClick={() => markPaid(p.id)}
-                      className="px-4 py-1.5 rounded-full bg-light-primary text-light-on-primary font-label text-label-sm hover:bg-light-primary-container"
-                    >
-                      Pay Now
-                    </button>
-                  ) : (
-                    <span className="text-label-sm text-light-on-surface-variant">Settled</span>
-                  )}
+            {payments.length === 0 ? (
+              <tr>
+                <td colSpan={7} className="py-8 px-4 text-center text-light-on-surface-variant">
+                  No invoices yet. Book equipment to generate invoices.
                 </td>
               </tr>
-            ))}
+            ) : (
+              payments.map((p) => (
+                <tr key={p.id}>
+                  <td className="py-3.5 px-4 font-mono text-mono-sm">{p.id}</td>
+                  <td className="py-3.5 px-4 font-label text-label-lg">{p.equipment}</td>
+                  <td className="py-3.5 px-4 tabular-nums">{p.date}</td>
+                  <td className="py-3.5 px-4 tabular-nums">{p.hours} hrs</td>
+                  <td className="py-3.5 px-4 font-title text-title-md tabular-nums">
+                    ₹{p.amount.toLocaleString('en-IN')}
+                  </td>
+                  <td className="py-3.5 px-4">
+                    <span
+                      className={`px-3 py-1 rounded-full font-label text-label-sm ${
+                        p.status === 'Paid'
+                          ? 'bg-success-container text-on-success-container'
+                          : 'bg-warning-container text-on-warning-container'
+                      }`}
+                    >
+                      {p.status}
+                    </span>
+                  </td>
+                  <td className="py-3.5 px-4">
+                    {p.status === 'Due' ? (
+                      <button
+                        type="button"
+                        onClick={() => markPaid(p.id)}
+                        className="px-4 py-1.5 rounded-full bg-light-primary text-light-on-primary font-label text-label-sm hover:bg-light-primary-container"
+                      >
+                        Pay Now
+                      </button>
+                    ) : (
+                      <span className="text-label-sm text-light-on-surface-variant">Settled</span>
+                    )}
+                  </td>
+                </tr>
+              ))
+            )}
           </tbody>
         </table>
       </section>

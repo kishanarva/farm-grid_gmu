@@ -495,9 +495,94 @@ export function markInvoicePaid(invoiceId: string): void {
     const list = Array.from(existing);
     localStorage.setItem(PAID_INVOICES_KEY, JSON.stringify(list));
     void supabase.from('app_state').upsert({ key: 'paidInvoices', value: list });
+    if (typeof window !== 'undefined') {
+      window.dispatchEvent(new CustomEvent('farmgrid:data-updated'));
+    }
   } catch {
     // ignore storage errors
   }
+}
+
+export interface FarmerPaymentItem {
+  id: string;
+  equipment: string;
+  date: string;
+  hours: number;
+  amount: number;
+  status: 'Paid' | 'Due';
+}
+
+export function getPaymentsForFarmer(farmerName: string): FarmerPaymentItem[] {
+  const paidSet = new Set(getPaidInvoiceIds());
+  const equipmentCatalog = getSharedEquipment();
+
+  return getBookingsForFarmer(farmerName).map((bk) => {
+    const id = `INV-${bk.id.replace(/[^a-zA-Z0-9]/g, '').slice(-6).toUpperCase() || 'BOOK'}`;
+    const hrsMatch = bk.dateLabel.match(/\((\d+(?:\.\d+)?)\s*hrs?\)/i);
+    const hours = hrsMatch ? Math.max(1, Number(hrsMatch[1])) : 4;
+
+    const eqLower = bk.equipmentName.toLowerCase();
+    const matchedEq =
+      equipmentCatalog.find((e) => eqLower.includes(e.name.toLowerCase())) ||
+      equipmentCatalog.find((e) => eqLower.includes(e.categoryLabel.toLowerCase()));
+    const hourlyRate = matchedEq?.pricePerHour ?? (eqLower.includes('harvester') ? 2500 : 850);
+
+    const isPaid = bk.status === 'Completed' || paidSet.has(id);
+    return {
+      id,
+      equipment: bk.equipmentName,
+      date: bk.dateLabel.split('·')[0].trim(),
+      hours,
+      amount: Math.round(hourlyRate * hours),
+      status: isPaid ? 'Paid' : 'Due',
+    };
+  });
+}
+
+export function getFarmerBookingStats(farmerName: string): {
+  activeCount: number;
+  previousCount: number;
+  completedCount: number;
+  totalSpent: number;
+} {
+  const bookings = getBookingsForFarmer(farmerName);
+  const payments = getPaymentsForFarmer(farmerName);
+
+  const todayMidnight = new Date();
+  todayMidnight.setHours(0, 0, 0, 0);
+  const todayMs = todayMidnight.getTime();
+
+  let activeCount = 0;
+  let previousCount = 0;
+  let completedCount = 0;
+
+  for (const bk of bookings) {
+    if (bk.status === 'Completed') {
+      completedCount += 1;
+      previousCount += 1;
+      continue;
+    }
+    activeCount += 1;
+    const rawDate = bk.dateLabel.split('·')[0].trim();
+    const parsedDate = new Date(rawDate);
+    if (!Number.isNaN(parsedDate.getTime())) {
+      parsedDate.setHours(0, 0, 0, 0);
+      if (parsedDate.getTime() < todayMs) {
+        previousCount += 1;
+      }
+    }
+  }
+
+  const totalSpent = payments
+    .filter((p) => p.status === 'Paid')
+    .reduce((sum, p) => sum + p.amount, 0);
+
+  return {
+    activeCount,
+    previousCount,
+    completedCount,
+    totalSpent,
+  };
 }
 
 export interface HydratedAuthProfileResult {

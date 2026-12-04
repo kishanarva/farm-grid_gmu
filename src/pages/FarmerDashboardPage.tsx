@@ -6,6 +6,7 @@ import { PADDY_BANNER_IMAGE } from '../data/mockData';
 import { useLanguage } from '../i18n/LanguageContext';
 import {
   getBookingsForFarmer,
+  getFarmerBookingStats,
   getLatestRequestXAI,
   getLoggedInFarmer,
   getRoleProfile,
@@ -74,7 +75,8 @@ export const FarmerDashboardPage: React.FC = () => {
 
   const firstName = loggedInName.split(' ')[0] || 'Farmer';
   const farmerBookings = getBookingsForFarmer(loggedInName);
-  const activeCount = farmerBookings.filter((b) => b.status !== 'Completed').length;
+  const { activeCount, previousCount, completedCount, totalSpent } =
+    getFarmerBookingStats(loggedInName);
   const profile = FARMER_PROFILES[selectedFarmer];
 
   return (
@@ -153,7 +155,7 @@ export const FarmerDashboardPage: React.FC = () => {
               <div>
                 <div className="text-label-md text-light-on-surface-variant">{t('previousBookings')}</div>
                 <div className="font-headline text-headline-lg text-light-on-surface tabular-nums">
-                  02
+                  {String(previousCount).padStart(2, '0')}
                 </div>
               </div>
             </div>
@@ -164,7 +166,7 @@ export const FarmerDashboardPage: React.FC = () => {
               <div>
                 <div className="text-label-md text-light-on-surface-variant">{t('completedBookings')}</div>
                 <div className="font-headline text-headline-lg text-light-on-surface tabular-nums">
-                  12
+                  {String(completedCount).padStart(2, '0')}
                 </div>
               </div>
             </div>
@@ -177,7 +179,7 @@ export const FarmerDashboardPage: React.FC = () => {
               <div>
                 <div className="text-label-md text-light-on-surface-variant">{t('totalSpent')}</div>
                 <div className="font-headline text-headline-lg text-light-on-surface tabular-nums">
-                  ₹15,000
+                  ₹{totalSpent.toLocaleString('en-IN')}
                 </div>
               </div>
             </div>

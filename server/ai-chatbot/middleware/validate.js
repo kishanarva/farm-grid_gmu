@@ -146,6 +146,7 @@ const transcribeSchema = z.object({
     .max(65, 'Audio recording exceeds the 60-second limit.')
     .optional(),
   language: z.string().min(2).max(20).optional(),
+  contextHint: z.string().max(120).optional(),
 });
 
 export function validateTranscribeRequest(req, _res, next) {
@@ -168,6 +169,7 @@ export function validateTranscribeRequest(req, _res, next) {
     mimeType: cleanMimeType,
     durationSeconds: parsed.data.durationSeconds,
     languageHint: parsed.data.language || 'auto',
+    contextHint: parsed.data.contextHint || '',
   };
 
   return next();

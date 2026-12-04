@@ -65,6 +65,9 @@ export const SidebarVoiceFloatingPanel: React.FC<{ dock?: 'sidebar' | 'bottom-ri
     isLoading,
     isSpeaking,
     autoSpeak,
+    autoListen,
+    voiceEngine,
+    audioLevel,
     aiConnected,
     aiModel,
     inputValue,
@@ -73,6 +76,8 @@ export const SidebarVoiceFloatingPanel: React.FC<{ dock?: 'sidebar' | 'bottom-ri
     error,
     setInputValue,
     toggleAutoSpeak,
+    toggleAutoListen,
+    toggleVoiceEngine,
     handleTriggerClick,
     stopListening,
     handleClose,
@@ -91,11 +96,13 @@ export const SidebarVoiceFloatingPanel: React.FC<{ dock?: 'sidebar' | 'bottom-ri
   if (!open) return null;
 
   const statusText = isListening
-    ? 'Listening...'
+    ? voiceEngine === 'gemini' && aiConnected
+      ? 'Gemini Voice listening...'
+      : 'Listening...'
     : isTranscribing
-    ? 'Transcribing...'
+    ? 'Gemini transcribing...'
     : isLoading
-    ? 'Thinking...'
+    ? 'Gemini thinking...'
     : isSpeaking
     ? 'Speaking...'
     : t('tapToSpeak');
@@ -135,42 +142,92 @@ export const SidebarVoiceFloatingPanel: React.FC<{ dock?: 'sidebar' | 'bottom-ri
             type="button"
             onClick={handleTriggerClick}
             title={isListening ? 'Stop listening' : 'Tap to speak'}
-            className={`w-9 h-9 rounded-xl text-white flex items-center justify-center shrink-0 transition-colors ${
+            style={
               isListening
-                ? 'bg-[#D93025] animate-pulse'
+                ? { transform: `scale(${1 + Math.min(0.24, audioLevel * 0.28)})` }
+                : undefined
+            }
+            className={`w-9 h-9 rounded-full text-white flex items-center justify-center shrink-0 transition-all shadow-sm ${
+              isListening
+                ? 'bg-[#D93025] ring-4 ring-[#D93025]/20'
+                : isSpeaking
+                ? 'bg-[#16834B] ring-4 ring-[#2FB344]/25 animate-pulse'
                 : 'bg-[#075C35] hover:bg-[#16834B]'
             }`}
           >
             <span className="material-symbols-outlined text-[18px]">
-              {isListening ? 'graphic_eq' : 'mic'}
+              {isListening ? 'graphic_eq' : isSpeaking ? 'volume_up' : 'mic'}
             </span>
           </button>
           <div className="min-w-0">
-            <div className="flex items-center gap-2">
-              <span className="font-headline text-[0.92rem] font-bold text-[#17251C] truncate">
+            <div className="flex items-center gap-1.5">
+              <span className="font-headline text-[0.9rem] font-bold text-[#17251C] truncate">
                 {t('voiceTitle')}
               </span>
-              <span
-                className={`inline-flex items-center gap-1 px-2 py-0.5 rounded-full text-[10px] font-semibold shrink-0 ${
+              <button
+                type="button"
+                onClick={toggleVoiceEngine}
+                className={`inline-flex items-center gap-1 px-2 py-0.5 rounded-full text-[10px] font-semibold shrink-0 transition-colors ${
                   aiConnected
-                    ? 'bg-[#E9F5EA] text-[#075C35]'
+                    ? 'bg-[#E9F5EA] text-[#075C35] hover:bg-[#D7ECD9]'
                     : 'bg-[#F2F3ED] text-[#718078]'
                 }`}
-                title={aiConnected ? `Connected to ${aiModel}` : 'Checking Gemini connection'}
+                title={
+                  aiConnected
+                    ? `Model: ${aiModel} · Click to switch mic engine (${voiceEngine === 'gemini' ? 'Gemini HD' : 'Fast Mic'})`
+                    : 'Offline voice mode'
+                }
               >
                 <span
                   className={`w-1.5 h-1.5 rounded-full ${
                     aiConnected ? 'bg-[#2FB344]' : 'bg-[#718078]'
                   }`}
                 />
-                <span>{aiConnected ? 'Gemini' : 'AI'}</span>
-              </span>
+                <span>
+                  {aiConnected ? (voiceEngine === 'gemini' ? 'Gemini HD' : 'Fast Mic') : 'AI'}
+                </span>
+              </button>
             </div>
-            <div className="text-[0.72rem] font-medium text-[#526058]">{statusText}</div>
+            <div className="flex items-center gap-2 text-[0.72rem] font-medium text-[#526058]">
+              <span>{statusText}</span>
+              {(isListening || isSpeaking) && (
+                <span className="inline-flex items-end gap-0.5 h-3" aria-hidden="true">
+                  {[0.55, 0.9, 1, 0.75, 0.5].map((mult, i) => (
+                    <span
+                      key={i}
+                      style={{
+                        height: `${Math.max(
+                          3,
+                          Math.round(
+                            (isListening ? Math.max(0.25, audioLevel) : 0.75) * 12 * mult
+                          )
+                        )}px`,
+                      }}
+                      className={`w-0.5 rounded-full transition-all duration-75 ${
+                        isListening ? 'bg-[#D93025]' : 'bg-[#075C35]'
+                      }`}
+                    />
+                  ))}
+                </span>
+              )}
+            </div>
           </div>
         </div>
 
-        <div className="flex items-center gap-1.5 shrink-0">
+        <div className="flex items-center gap-1 shrink-0">
+          <button
+            type="button"
+            onClick={toggleAutoListen}
+            aria-label={autoListen ? 'Disable hands-free auto-listen' : 'Enable hands-free auto-listen'}
+            title={autoListen ? 'Hands-free Auto-Listen ON' : 'Hands-free Auto-Listen OFF'}
+            className={`px-2 h-7 rounded-full text-[10.5px] font-semibold border transition-colors ${
+              autoListen
+                ? 'bg-[#075C35] text-white border-[#075C35]'
+                : 'bg-white text-[#526058] border-[#DCE4DC] hover:border-[#075C35]'
+            }`}
+          >
+            Auto
+          </button>
           <select
             aria-label="Select voice language"
             value={lang}
@@ -178,7 +235,7 @@ export const SidebarVoiceFloatingPanel: React.FC<{ dock?: 'sidebar' | 'bottom-ri
               if (isListening) stopListening();
               setLang(e.target.value as LangCode);
             }}
-            className="h-8 max-w-[98px] rounded-full border border-[#DCE4DC] bg-white px-2 text-[11px] font-semibold text-[#075C35] focus:border-[#075C35] focus:outline-none cursor-pointer"
+            className="h-8 max-w-[92px] rounded-full border border-[#DCE4DC] bg-white px-2 text-[11px] font-semibold text-[#075C35] focus:border-[#075C35] focus:outline-none cursor-pointer"
           >
             {INDIAN_LANGUAGES.map((l) => (
               <option key={l.code} value={l.code}>

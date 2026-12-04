@@ -67,6 +67,9 @@ interface SidebarVoiceContextValue {
   isLoading: boolean;
   isSpeaking: boolean;
   autoSpeak: boolean;
+  autoListen: boolean;
+  voiceEngine: 'gemini' | 'browser';
+  audioLevel: number;
   aiConnected: boolean;
   aiModel: string;
   inputValue: string;
@@ -75,6 +78,8 @@ interface SidebarVoiceContextValue {
   error: string;
   setInputValue: (val: string) => void;
   toggleAutoSpeak: () => void;
+  toggleAutoListen: () => void;
+  toggleVoiceEngine: () => void;
   handleTriggerClick: () => void;
   stopListening: () => void;
   handleClose: () => void;
@@ -860,6 +865,9 @@ export const SidebarVoiceProvider: React.FC<{ children: React.ReactNode }> = ({ 
   const [isLoading, setIsLoading] = useState(false);
   const [isSpeaking, setIsSpeaking] = useState(false);
   const [autoSpeak, setAutoSpeak] = useState(true);
+  const [autoListen, setAutoListen] = useState(false);
+  const [voiceEngine, setVoiceEngine] = useState<'gemini' | 'browser'>('gemini');
+  const [audioLevel, setAudioLevel] = useState(0);
   const [aiConnected, setAiConnected] = useState(false);
   const [aiModel, setAiModel] = useState('gemini-3.5-flash-lite');
   const [inputValue, setInputValue] = useState('');
@@ -870,10 +878,14 @@ export const SidebarVoiceProvider: React.FC<{ children: React.ReactNode }> = ({ 
   const recognitionRef = useRef<SpeechRecognitionLike | null>(null);
   const recorderRef = useRef<MediaRecorder | null>(null);
   const streamRef = useRef<MediaStream | null>(null);
+  const audioCtxRef = useRef<AudioContext | null>(null);
+  const vadRafRef = useRef<number | null>(null);
   const abortRef = useRef<AbortController | null>(null);
   const convIdRef = useRef<string>(`voice-${Date.now()}`);
   const cancelledRef = useRef(false);
   const turnsRef = useRef<VoiceTurn[]>(turns);
+  const autoListenRef = useRef(autoListen);
+  const startListeningRef = useRef<() => void>(() => {});
   const speakSessionRef = useRef(0);
   const utteranceRef = useRef<SpeechSynthesisUtterance | null>(null);
   const speakTimerRef = useRef<number | null>(null);
@@ -885,6 +897,10 @@ export const SidebarVoiceProvider: React.FC<{ children: React.ReactNode }> = ({ 
   useEffect(() => {
     turnsRef.current = turns;
   }, [turns]);
+
+  useEffect(() => {
+    autoListenRef.current = autoListen;
+  }, [autoListen]);
 
   useEffect(() => {
     let active = true;
@@ -1003,7 +1019,7 @@ export const SidebarVoiceProvider: React.FC<{ children: React.ReactNode }> = ({ 
   );
 
   const speakText = useCallback(
-    (text: string) => {
+    (text: string, allowAutoContinue = false) => {
       if (!autoSpeak || typeof window === 'undefined') return;
       const clean = stripMarkdown(text);
       if (!clean) return;
@@ -1011,6 +1027,16 @@ export const SidebarVoiceProvider: React.FC<{ children: React.ReactNode }> = ({ 
       stopSpeaking();
       const sessionId = speakSessionRef.current;
       const targetTtsLang = detectSpeechLangFromText(clean, speechCode, lang);
+
+      const maybeAutoContinue = () => {
+        if (allowAutoContinue && autoListenRef.current && !cancelledRef.current) {
+          window.setTimeout(() => {
+            if (autoListenRef.current && !cancelledRef.current) {
+              startListeningRef.current();
+            }
+          }, 260);
+        }
+      };
 
       const hasNative = 'speechSynthesis' in window;
       if (!hasNative) {
@@ -1062,12 +1088,13 @@ export const SidebarVoiceProvider: React.FC<{ children: React.ReactNode }> = ({ 
           if (idx >= chunks.length) {
             utteranceRef.current = null;
             setIsSpeaking(false);
+            maybeAutoContinue();
             return;
           }
           const utterance = new SpeechSynthesisUtterance(chunks[idx]);
           utterance.lang = exactVoice?.lang || targetTtsLang;
           if (exactVoice) utterance.voice = exactVoice;
-          utterance.rate = 1;
+          utterance.rate = 1.03;
           utterance.volume = 1;
 
           utterance.onstart = () => {
@@ -1104,7 +1131,7 @@ export const SidebarVoiceProvider: React.FC<{ children: React.ReactNode }> = ({ 
       };
 
       // Chrome silently drops utterances queued synchronously after cancel()
-      speakTimerRef.current = window.setTimeout(startBrowserSpeech, 80);
+      speakTimerRef.current = window.setTimeout(startBrowserSpeech, 60);
     },
     [autoSpeak, lang, speakViaServer, speechCode, stopSpeaking]
   );
@@ -1309,7 +1336,7 @@ export const SidebarVoiceProvider: React.FC<{ children: React.ReactNode }> = ({ 
           }
 
           setTurns([...nextHistory, { role: 'assistant', content: visibleReply }]);
-          speakText(visibleReply);
+          speakText(visibleReply, true);
 
           if (bookedLabel) {
             setBookedBadge(`Booked: ${bookedLabel}`);
@@ -1331,6 +1358,14 @@ export const SidebarVoiceProvider: React.FC<{ children: React.ReactNode }> = ({ 
   );
 
   const stopMediaTracks = useCallback(() => {
+    if (vadRafRef.current !== null) {
+      cancelAnimationFrame(vadRafRef.current);
+      vadRafRef.current = null;
+    }
+    if (audioCtxRef.current) {
+      void audioCtxRef.current.close().catch(() => {});
+      audioCtxRef.current = null;
+    }
     if (streamRef.current) {
       for (const track of streamRef.current.getTracks()) {
         track.stop();
@@ -1338,6 +1373,7 @@ export const SidebarVoiceProvider: React.FC<{ children: React.ReactNode }> = ({ 
       streamRef.current = null;
     }
     recorderRef.current = null;
+    setAudioLevel(0);
   }, []);
 
   const stopListening = useCallback(() => {
@@ -1377,6 +1413,14 @@ export const SidebarVoiceProvider: React.FC<{ children: React.ReactNode }> = ({ 
       recorderRef.current = recorder;
       const startedAt = Date.now();
 
+      const lastAssistantText = [...turnsRef.current]
+        .reverse()
+        .find((m) => m.role === 'assistant')?.content;
+      const isAskingEmail = isEmailPromptText(lastAssistantText);
+      const isAskingPassword = isPasswordPromptText(lastAssistantText);
+      const contextHint = isAskingEmail ? 'email' : isAskingPassword ? 'password' : 'farm_booking';
+      const sttLang = isAskingEmail || isAskingPassword ? 'en-IN' : speechCode;
+
       recorder.ondataavailable = (ev) => {
         if (ev.data.size > 0) chunks.push(ev.data);
       };
@@ -1409,19 +1453,34 @@ export const SidebarVoiceProvider: React.FC<{ children: React.ReactNode }> = ({ 
               audioBase64: base64,
               mimeType: blob.type || 'audio/webm',
               durationSeconds,
-              language: speechCode,
+              language: sttLang,
+              contextHint,
             }),
           });
           const payload = await res.json().catch(() => null);
           if (!res.ok) {
             throw new Error(payload?.error?.message || 'Voice transcription failed.');
           }
-          const transcript = String(payload?.text || '').trim();
-          if (transcript) {
-            void sendQuery(transcript);
-          } else {
+          const rawTranscript = String(payload?.text || '').trim();
+          if (!rawTranscript) {
             setError('No speech detected. Tap mic or type below.');
+            return;
           }
+
+          if (isAskingEmail) {
+            const normalized = normalizeSpokenEmail(rawTranscript);
+            if (VALID_EMAIL_REGEX.test(normalized)) {
+              void sendQuery(normalized);
+            } else {
+              setInputValue(normalized);
+              setError(
+                'Check your email address below (tap @ or . if needed) and press Send, or tap mic to say it again.'
+              );
+            }
+            return;
+          }
+
+          void sendQuery(rawTranscript);
         } catch (err) {
           setError((err as Error)?.message || 'Voice input failed. Type below.');
         } finally {
@@ -1431,19 +1490,72 @@ export const SidebarVoiceProvider: React.FC<{ children: React.ReactNode }> = ({ 
 
       setError('');
       setIsListening(true);
-      recorder.start();
+      recorder.start(250);
+
+      // Web Audio VAD: track live mic amplitude and auto-submit after 1.35s of silence
+      const AudioCtxCtor =
+        window.AudioContext ||
+        (window as unknown as { webkitAudioContext?: typeof AudioContext }).webkitAudioContext;
+      if (AudioCtxCtor) {
+        const ctx = new AudioCtxCtor();
+        audioCtxRef.current = ctx;
+        const source = ctx.createMediaStreamSource(stream);
+        const analyser = ctx.createAnalyser();
+        analyser.fftSize = 512;
+        source.connect(analyser);
+        const data = new Uint8Array(analyser.fftSize);
+        let hasSpoken = false;
+        let lastSpokeAt = Date.now();
+
+        const tickVad = () => {
+          if (!recorderRef.current || recorderRef.current.state !== 'recording') return;
+          analyser.getByteTimeDomainData(data);
+          let sumSq = 0;
+          for (let i = 0; i < data.length; i += 1) {
+            const norm = (data[i] - 128) / 128;
+            sumSq += norm * norm;
+          }
+          const rms = Math.sqrt(sumSq / data.length);
+          const scaled = Math.min(1, rms * 6);
+          setAudioLevel(scaled);
+
+          const now = Date.now();
+          if (rms > 0.025) {
+            hasSpoken = true;
+            lastSpokeAt = now;
+          }
+
+          if ((hasSpoken && now - lastSpokeAt > 1350) || now - startedAt > 20000) {
+            stopListening();
+            return;
+          }
+          vadRafRef.current = requestAnimationFrame(tickVad);
+        };
+        vadRafRef.current = requestAnimationFrame(tickVad);
+      }
     } catch {
       stopMediaTracks();
       setIsListening(false);
       setError('Allow microphone access or type your response below.');
     }
-  }, [sendQuery, speechCode, stopMediaTracks]);
+  }, [sendQuery, speechCode, stopListening, stopMediaTracks]);
 
   const startListening = useCallback(() => {
     if (isListening || isTranscribing || isLoading) return;
     stopSpeaking();
     setError('');
     cancelledRef.current = false;
+
+    const hasMediaRecorder =
+      typeof navigator !== 'undefined' &&
+      Boolean(navigator.mediaDevices?.getUserMedia) &&
+      typeof window !== 'undefined' &&
+      typeof window.MediaRecorder !== 'undefined';
+
+    if (voiceEngine === 'gemini' && aiConnected && hasMediaRecorder) {
+      void startServerRecording();
+      return;
+    }
 
     const SpeechCtor = getSpeechCtor();
     if (!SpeechCtor) {
@@ -1545,7 +1657,11 @@ export const SidebarVoiceProvider: React.FC<{ children: React.ReactNode }> = ({ 
       setIsListening(false);
       setError('Microphone unavailable. Type your response below.');
     }
-  }, [aiConnected, isListening, isLoading, isTranscribing, sendQuery, speechCode, startServerRecording, stopSpeaking]);
+  }, [aiConnected, isListening, isLoading, isTranscribing, sendQuery, speechCode, startServerRecording, stopSpeaking, voiceEngine]);
+
+  useEffect(() => {
+    startListeningRef.current = startListening;
+  }, [startListening]);
 
   const handleClose = useCallback(() => {
     cancelledRef.current = true;
@@ -1590,6 +1706,14 @@ export const SidebarVoiceProvider: React.FC<{ children: React.ReactNode }> = ({ 
     setAutoSpeak((v) => !v);
   }, [isSpeaking, stopSpeaking]);
 
+  const toggleAutoListen = useCallback(() => {
+    setAutoListen((v) => !v);
+  }, []);
+
+  const toggleVoiceEngine = useCallback(() => {
+    setVoiceEngine((v) => (v === 'gemini' ? 'browser' : 'gemini'));
+  }, []);
+
   useEffect(() => {
     return () => {
       cancelledRef.current = true;
@@ -1613,6 +1737,9 @@ export const SidebarVoiceProvider: React.FC<{ children: React.ReactNode }> = ({ 
         isLoading,
         isSpeaking,
         autoSpeak,
+        autoListen,
+        voiceEngine,
+        audioLevel,
         aiConnected,
         aiModel,
         inputValue,
@@ -1621,6 +1748,8 @@ export const SidebarVoiceProvider: React.FC<{ children: React.ReactNode }> = ({ 
         error,
         setInputValue,
         toggleAutoSpeak,
+        toggleAutoListen,
+        toggleVoiceEngine,
         handleTriggerClick,
         stopListening,
         handleClose,

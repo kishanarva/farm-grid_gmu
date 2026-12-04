@@ -14,7 +14,7 @@ const PLACEHOLDER_KEYS = new Set([
 const DEFAULT_PREBUILT_VOICE = 'Kore';
 
 const TRANSCRIPTION_INSTRUCTION =
-  'Transcribe the spoken audio accurately in the original spoken language and native script (e.g., English in Latin, Hindi in Devanagari, Kannada in Kannada script). Return ONLY the plain transcript text with no explanations, timestamps, or extra formatting. If there is no intelligible speech, return an empty string.';
+  'Transcribe the spoken audio accurately in the original spoken language and native script (e.g., English in Latin, Hindi in Devanagari, Kannada in Kannada script). FarmGrid agricultural terms that may appear include: Paddy, Sugarcane, Maize, Wheat, Tractor, Harvester, Rotavator, Mandya, Mahindra, Swaraj, John Deere, Harvesting, Ripening, Sowing, Harvest Ready, Optimal, Moderate, Critical. Return ONLY the plain transcript text with no explanations, timestamps, or extra formatting. If there is no intelligible speech, return an empty string.';
 
 export function buildGeminiContents(messages = [], attachments = []) {
   const contents = [];
@@ -248,7 +248,7 @@ export class GeminiProvider extends AIProvider {
     }
   }
 
-  async transcribe({ audioBase64, mimeType, languageHint, signal }) {
+  async transcribe({ audioBase64, mimeType, languageHint, contextHint = '', signal }) {
     this.assertReadyForVoice();
     const client = this.getClient();
 
@@ -257,6 +257,15 @@ export class GeminiProvider extends AIProvider {
         ? `Expected language code hint: ${languageHint}. `
         : '';
 
+    let extraHint = '';
+    if (contextHint === 'email') {
+      extraHint =
+        'CONTEXT: The speaker is dictating an email address. Convert spoken "at", "at the rate", "dot", "underscore", "dash" into exact ASCII email characters (@, ., _, -) in lowercase with no spaces or trailing punctuation (example: ramesh.gowda@gmail.com). ';
+    } else if (contextHint === 'password') {
+      extraHint =
+        'CONTEXT: The speaker is dictating a password or short code. Transcribe cleanly without extra words or punctuation. ';
+    }
+
     try {
       const response = await client.models.generateContent({
         model: this.sttModel,
@@ -264,7 +273,7 @@ export class GeminiProvider extends AIProvider {
           {
             role: 'user',
             parts: [
-              { text: `${languageNote}${TRANSCRIPTION_INSTRUCTION}` },
+              { text: `${languageNote}${extraHint}${TRANSCRIPTION_INSTRUCTION}` },
               {
                 inlineData: {
                   mimeType,

@@ -16,11 +16,11 @@ Core capabilities of FarmGrid:
 - Smart machinery scheduling and Explainable AI priority scoring using crop urgency, weather risks, farm size, waiting time, and distance.
 - Direct booking through both the dashboard and the FarmGrid AI Voice assistant.`;
 
-export const VOICE_MODE_INSTRUCTION = `=== VOICE CONVERSATION MODE ===
-The user is interacting via voice (speech input or hands-free voice mode).
-Keep your response concise, warm, and conversational so it sounds natural when read aloud.
-Avoid long Markdown tables, raw URLs, or code blocks unless the user explicitly asks for them.
-Keep your answer in the exact same language as the user.`;
+export const VOICE_MODE_INSTRUCTION = `=== GEMINI VOICE ASSISTANT MODE ===
+The user is speaking with you as their Gemini-powered FarmGrid Voice Assistant.
+- Keep every reply crisp, warm, natural, and efficient (ideally 1–2 short spoken sentences, under 30 words unless listing requested equipment or weather details).
+- NEVER use Markdown formatting such as **bold**, *italics*, # headings, bullet lists, raw URLs, or code blocks—write clean, plain spoken sentences that sound natural aloud.
+- Keep your answer in the exact same language as the user.`;
 
 function formatFarmContextSection(farmContext) {
   if (!farmContext || typeof farmContext !== 'object') return '';

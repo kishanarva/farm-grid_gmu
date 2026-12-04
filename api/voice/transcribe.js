@@ -32,6 +32,7 @@ export default async function handler(req, res) {
   const cleanMimeType = rawMime.split(';')[0].trim().toLowerCase();
   const durationSeconds = typeof body.durationSeconds === 'number' ? body.durationSeconds : undefined;
   const languageHint = typeof body.language === 'string' ? body.language : 'auto';
+  const contextHint = typeof body.contextHint === 'string' ? body.contextHint : '';
 
   if (audioBase64.length < 16) {
     return res.status(400).json({
@@ -50,6 +51,7 @@ export default async function handler(req, res) {
       mimeType: cleanMimeType,
       durationSeconds,
       languageHint,
+      contextHint,
       signal: controller.signal,
     });
     return res.status(200).json({

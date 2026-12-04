@@ -85,6 +85,8 @@ export const EquipmentListingPage: React.FC<{ inDashboard?: boolean }> = ({
           <div className="flex flex-wrap items-center gap-2">
             {CATEGORIES.map((cat) => {
               const active = selectedCat === cat.id;
+              const label =
+                cat.id === 'all' ? `All Equipment (${equipmentList.length})` : cat.label;
               return (
                 <button
                   key={cat.id}
@@ -96,7 +98,7 @@ export const EquipmentListingPage: React.FC<{ inDashboard?: boolean }> = ({
                       : 'bg-light-surface-container-low text-light-on-surface hover:bg-light-surface-container'
                   }`}
                 >
-                  {cat.label}
+                  {label}
                 </button>
               );
             })}

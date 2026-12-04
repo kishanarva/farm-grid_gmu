@@ -1,9 +1,10 @@
 import React, { useEffect, useState } from 'react';
-import { Link } from 'react-router-dom';
+import { Link, useNavigate } from 'react-router-dom';
 import { ProfileEditModal } from '../components/ProfileEditModal';
 import { LanguageSwitcher } from '../components/LanguageSwitcher';
 import { useLanguage } from '../i18n/LanguageContext';
 import { INITIAL_CONFLICTS, PRIORITY_QUEUE, ConflictItem } from '../data/mockData';
+import { supabase } from '../lib/supabase';
 import {
   getAllBookings,
   getLatestRequestXAI,
@@ -60,19 +61,55 @@ const HEALING_STEPS = [
 
 export const AdminDashboardPage: React.FC = () => {
   const { t } = useLanguage();
+  const navigate = useNavigate();
   const [activeTab, setActiveTab] = useState<AdminTab>('overview');
   const [mobileMenuOpen, setMobileMenuOpen] = useState(false);
 
   const [adminProfile, setAdminProfile] = useState<RoleProfile>(() => getRoleProfile('admin'));
-  const [farmerProfile] = useState<RoleProfile>(() => getRoleProfile('farmer'));
-  const [ownerProfile] = useState<RoleProfile>(() => getRoleProfile('owner'));
+  const [farmerProfile, setFarmerProfile] = useState<RoleProfile>(() => getRoleProfile('farmer'));
+  const [ownerProfile, setOwnerProfile] = useState<RoleProfile>(() => getRoleProfile('owner'));
   const [editProfileOpen, setEditProfileOpen] = useState(false);
 
   const [equipment, setEquipment] = useState(() => getSharedEquipment());
-  const [bookings] = useState(() => getAllBookings());
-  const [latestRequest] = useState(() => getLatestRequestXAI());
-  const [weather] = useState(() => getSyncedWeather());
+  const [bookings, setBookings] = useState(() => getAllBookings());
+  const [latestRequest, setLatestRequest] = useState(() => getLatestRequestXAI());
+  const [weather, setWeather] = useState(() => getSyncedWeather());
   const [conflicts, setConflicts] = useState<ConflictItem[]>(INITIAL_CONFLICTS);
+
+  useEffect(() => {
+    let mounted = true;
+    const checkRole = async () => {
+      const { data } = await supabase.auth.getUser();
+      if (!mounted || !data.user) return;
+      const { data: prof } = await supabase
+        .from('user_profiles')
+        .select('role')
+        .eq('id', data.user.id)
+        .maybeSingle();
+      const role = String(prof?.role || data.user.user_metadata?.role || 'farmer')
+        .trim()
+        .toLowerCase();
+      if (role !== 'admin') {
+        navigate(role === 'owner' ? '/owner-dashboard' : '/farmer-dashboard', { replace: true });
+      }
+    };
+    void checkRole();
+
+    const handleSync = () => {
+      setAdminProfile(getRoleProfile('admin'));
+      setFarmerProfile(getRoleProfile('farmer'));
+      setOwnerProfile(getRoleProfile('owner'));
+      setEquipment(getSharedEquipment());
+      setBookings(getAllBookings());
+      setLatestRequest(getLatestRequestXAI());
+      setWeather(getSyncedWeather());
+    };
+    window.addEventListener('farmgrid:data-updated', handleSync);
+    return () => {
+      mounted = false;
+      window.removeEventListener('farmgrid:data-updated', handleSync);
+    };
+  }, [navigate]);
 
   // Automation Healing simulation state
   const [healingStep, setHealingStep] = useState(6);

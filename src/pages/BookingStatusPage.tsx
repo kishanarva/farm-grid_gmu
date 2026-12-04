@@ -1,11 +1,21 @@
-import React, { useState } from 'react';
+import React, { useEffect, useState } from 'react';
 import { Link } from 'react-router-dom';
 import { DashboardLayout } from '../components/DashboardLayout';
 import { getBookingsForFarmer, getLoggedInFarmer } from '../utils/session';
 
 export const BookingStatusPage: React.FC = () => {
-  const [farmerName] = useState(() => getLoggedInFarmer());
+  const [farmerName, setFarmerName] = useState(() => getLoggedInFarmer());
+  const [, setRefreshTick] = useState(0);
   const bookings = getBookingsForFarmer(farmerName);
+
+  useEffect(() => {
+    const handleSync = () => {
+      setFarmerName(getLoggedInFarmer());
+      setRefreshTick((n) => n + 1);
+    };
+    window.addEventListener('farmgrid:data-updated', handleSync);
+    return () => window.removeEventListener('farmgrid:data-updated', handleSync);
+  }, []);
 
   return (
     <DashboardLayout

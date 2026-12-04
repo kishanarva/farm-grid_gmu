@@ -79,7 +79,7 @@ export const RequestResourcePage: React.FC = () => {
   const [syncing, setSyncing] = useState(false);
 
   const [targetDate, setTargetDate] = useState(
-    () => initialDraft?.targetDate || '2026-12-03'
+    () => initialDraft?.targetDate || new Date(Date.now() + 86400000).toISOString().slice(0, 10)
   );
   const [startTime, setStartTime] = useState(() => initialDraft?.startTime || '10:00');
   const [durationHours, setDurationHours] = useState(
@@ -267,6 +267,7 @@ export const RequestResourcePage: React.FC = () => {
           : []),
       ],
     });
+    window.dispatchEvent(new CustomEvent('farmgrid:data-updated'));
     setSubmitted(true);
   };
 

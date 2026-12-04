@@ -1,24 +1,38 @@
-import React, { useState } from 'react';
+import React, { useEffect, useState } from 'react';
 import { Link, useParams } from 'react-router-dom';
 import { PublicNavbar } from '../components/PublicNavbar';
 import { DashboardLayout } from '../components/DashboardLayout';
-import { addFarmerBooking, getLoggedInFarmer, getSharedEquipment } from '../utils/session';
+import {
+  addFarmerBooking,
+  getLoggedInFarmer,
+  getSharedEquipment,
+  setEquipmentStatus,
+} from '../utils/session';
 
 export const EquipmentDetailsPage: React.FC<{ inDashboard?: boolean }> = ({
   inDashboard = false,
 }) => {
   const { id } = useParams<{ id: string }>();
-  const allEquipment = getSharedEquipment();
+  const [allEquipment, setAllEquipment] = useState(() => getSharedEquipment());
   const item = allEquipment.find((e) => e.id === id) || allEquipment[0];
 
   const [hours, setHours] = useState(4);
-  const [date, setDate] = useState('2026-06-18');
+  const [date, setDate] = useState(() =>
+    new Date(Date.now() + 86400000).toISOString().slice(0, 10)
+  );
   const [slot, setSlot] = useState('08:00 AM – 12:00 PM');
   const [booked, setBooked] = useState(false);
+
+  useEffect(() => {
+    const handleSync = () => setAllEquipment(getSharedEquipment());
+    window.addEventListener('farmgrid:data-updated', handleSync);
+    return () => window.removeEventListener('farmgrid:data-updated', handleSync);
+  }, []);
 
   const totalCost = hours * item.pricePerHour;
 
   const handleConfirmBooking = () => {
+    if (booked || item.status !== 'Available') return;
     const farmerName = getLoggedInFarmer();
     addFarmerBooking({
       id: `bk-${Date.now()}`,
@@ -28,6 +42,9 @@ export const EquipmentDetailsPage: React.FC<{ inDashboard?: boolean }> = ({
       dateLabel: `${date} · ${slot} (${hours} hrs · ₹${totalCost.toLocaleString('en-IN')})`,
       status: 'Confirmed',
     });
+    setEquipmentStatus(item.id, 'Booked Today');
+    setAllEquipment(getSharedEquipment());
+    window.dispatchEvent(new CustomEvent('farmgrid:data-updated'));
     setBooked(true);
   };
 
@@ -156,14 +173,14 @@ export const EquipmentDetailsPage: React.FC<{ inDashboard?: boolean }> = ({
 
             <button
               type="button"
-              disabled={item.status !== 'Available'}
+              disabled={item.status !== 'Available' || booked}
               onClick={handleConfirmBooking}
               className="w-full py-3.5 rounded-full bg-light-primary text-light-on-primary font-label text-label-lg hover:bg-light-primary-container transition-colors disabled:opacity-50 disabled:cursor-not-allowed"
             >
-              {item.status !== 'Available'
-                ? `Unavailable (${item.status})`
-                : booked
+              {booked
                 ? 'Booking Confirmed ✓'
+                : item.status !== 'Available'
+                ? `Unavailable (${item.status})`
                 : 'Confirm Smart Booking'}
             </button>
 
